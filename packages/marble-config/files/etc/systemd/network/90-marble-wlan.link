@@ -1,0 +1,8 @@
+# WCN6855 reports an all-zero MAC, so the kernel refuses to bring the interface
+# up. This file carries a locally-administered placeholder until marble-firstboot
+# rewrites MACAddress= from MARBLE_WLAN_MAC in /etc/marble/device.conf.
+[Match]
+OriginalName=wlan0
+
+[Link]
+MACAddress=02:00:00:00:00:01

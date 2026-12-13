@@ -1,0 +1,3 @@
+# Locally-administered placeholder; replace with the handset's real MAC.
+MARBLE_WLAN_MAC=02:00:00:00:00:01
+MARBLE_BT_MAC=

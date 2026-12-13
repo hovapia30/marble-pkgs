@@ -1,0 +1,45 @@
+# Maintainer: YOURNAME <you@example.com>
+#
+# Static /etc policy for the Marble install. Kept apart from
+# marble-device-support on purpose: this is "how this phone is configured",
+# not "what the hardware needs to work". Everything here is in the backup
+# array, so pacman leaves user edits alone and writes .pacnew instead.
+#
+# Contents:
+#   sddm.conf.d/10-wayland.conf          Wayland; User= filled in per boot
+#   systemd/network/90-marble-wlan.link  factory MAC before rename
+#   systemd/logind.conf.d                powerkey behaviour
+#   systemd/journald.conf.d              persistent journal, 512M cap
+#   NetworkManager/conf.d                no MAC randomisation, cloned=preserve
+#   NetworkManager/system-connections    Life APN (IPv4 only, no credentials)
+#   xdg/plasmakeyboardrc                 touch keyboard layout
+#   marble/device.conf                   per-device values (WLAN MAC)
+#   marble/device.conf.example           same with placeholders
+#   sddm.conf.d                          see above
+
+pkgname=marble-config
+pkgver=2026.12.15
+pkgrel=1
+pkgdesc="Host-specific /etc policy for Xiaomi Marble: SDDM, NetworkManager, journald, logind, MAC"
+arch=('any')
+url="https://github.com/YOURNAME/marble-pkgs"
+license=('MIT')
+depends=('sddm' 'networkmanager' 'systemd')
+source=()
+
+backup=(
+    etc/sddm.conf.d/10-wayland.conf
+    etc/systemd/network/90-marble-wlan.link
+    etc/systemd/logind.conf.d/50-marble-powerkey.conf
+    etc/systemd/journald.conf.d/90-marble.conf
+    etc/NetworkManager/conf.d/90-marble-wifi.conf
+    etc/NetworkManager/system-connections/life.nmconnection
+    etc/xdg/plasmakeyboardrc
+    etc/marble/device.conf
+)
+
+package() {
+    install -d "${pkgdir}"
+    cp -a "${startdir}/files/etc" "${pkgdir}/"
+    chmod 600 "${pkgdir}/etc/NetworkManager/system-connections/life.nmconnection"
+}
