@@ -1,0 +1,25 @@
+# /extlinux/extlinux.conf on the ESP (sda34 of this handset).
+#
+# Copy to the ESP and replace every <...> placeholder. The PARTUUID is not part
+# of this repository: it is created when the root filesystem is formatted, so
+# read it from the installed system and paste it here.
+#
+#   blkid -s PARTUUID -o value /dev/sda35
+
+timeout 1
+default arch73
+menu title Arch Linux ARM
+
+label arch73
+    menu label Arch Linux ARM (7.3)
+    kernel /vmlinuz
+    fdt /sm8475-xiaomi-marble.dtb
+    append root=PARTUUID=<ROOT-PARTUUID> rootfstype=ext4 rootwait rw console=tty0 console=ttyGS0,115200 console=ttyMSM0,115200n8 earlycon printk.devkmsg=on pstore.compress=none log_buf_len=2M msm_geni_serial.con_enabled=0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused fw_devlink=permissive pcie_aspm=off panic=10 loglevel=4
+
+# Diagnostic entry: verbose DRM logging, no quieting. Useful when the panel or
+# the GPU misbehaves, painful to read for daily use.
+label arch73-diag
+    menu label Arch Linux ARM (diag)
+    kernel /vmlinuz
+    fdt /sm8475-xiaomi-marble.dtb
+    append root=PARTUUID=<ROOT-PARTUUID> rootfstype=ext4 rootwait rw console=tty0 console=ttyGS0,115200 console=ttyMSM0,115200n8 earlycon loglevel=8 ignore_loglevel initcall_debug drm.debug=0x7 msm_geni_serial.con_enabled=0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused fw_devlink=permissive pcie_aspm=off panic=10

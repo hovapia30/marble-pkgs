@@ -1,0 +1,102 @@
+# marble-pkgs
+
+Userspace for running Arch Linux ARM on the **Xiaomi Poco F5 / Redmi Note 12
+Turbo** (`xiaomi-marble`, SM7475 / Snapdragon 7+ Gen 2).
+
+Everything the phone needs above the kernel and the bootloader, packaged so it
+can be installed, upgraded and removed with pacman instead of by hand. Kernel,
+DTB and the ESP boot entry are deliberately **out of scope** — see
+[docs/INSTALL.md](docs/INSTALL.md) for what the kernel must provide.
+
+## Packages
+
+| Package | Role |
+|---|---|
+| `xiaomi-marble-firmware` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, hexagonfs sensor registry. Shipped as a release asset, not stored in git. |
+| `marble-device-support` | udev rules, systemd units and drop-ins, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment, tuning helpers (`marble-touchboost`, `marble-input-latency`, …). |
+| `marble-config` | Host-specific `/etc`: SDDM (autologin written per boot), NetworkManager (MAC policy, Life APN), journald, logind, `/etc/marble/device.conf`. All files are in `backup=()`. |
+| `marble-qcom-tools` | `qrtr-ns`, `rmtfs`, `tqftpserv`, `hexagonrpcd`, `pd-mapper` from linux-msm. |
+| `marble-tools` | `marble-doctor`, boot log capture, `marble-lag-record`. Diagnostics only. |
+| `marble-setup` | Meta package + `marble-firstboot` (writes `wlan_mac.bin`, machine-id, EFS directory). |
+
+Install order is handled by dependencies: `pacman -S marble-setup`.
+
+## What is *not* in packages
+
+Per-device or secret data must not live in a public repository:
+
+| Data | Where it goes |
+|---|---|
+| WLAN MAC | empty in `/etc/marble/device.conf`; `marble-firstboot` writes it to `wlan_mac.bin` and to the `.link`. Ships with the placeholder `02:00:00:00:00:01` |
+| Modem EFS (`modem_fs*`) | `/var/lib/rmtfs`, seeded from the phone's own partitions (contains IMEI) |
+| SSH host keys, `machine-id` | generated on the device |
+| Desktop account | created by you; packages only read it. `MARBLE_USER` in `/etc/marble/device.conf` selects it, otherwise the first human account (uid 1000-59999) is used |
+| Wi-Fi PSK | never shipped, set from the UI |
+| `kwinoutputconfig.json` | written by KWin (brightness and scale are per-device) |
+| Root `PARTUUID` | belongs to the boot entry, not to a package; see [docs/extlinux.conf.example](docs/extlinux.conf.example) |
+
+No package contains a filesystem UUID, partition UUID or stable device identity.
+The NetworkManager profile UUID in `life.nmconnection` is only a keyfile
+identifier, not an identifier of the phone.
+
+## Repository layout
+
+```
+packages/<name>/{PKGBUILD,files/...}   one directory per package
+scripts/bootstrap.sh                   fresh rootfs -> working phone
+scripts/make-repo.sh                   build all packages, repo-add, optional --register
+scripts/pack-firmware.sh               build the firmware tarball from a rootfs
+scripts/cleanup-drift.sh               remove the pre-package leftovers
+docs/INSTALL.md                        kernel/DTB/ESP requirements
+docs/PACKAGING.md                      how the local repo is built and hosted
+```
+
+## Quick start on the phone
+
+Run as root inside the booted Arch install. `sda35` must be the rootfs you are
+working on, and `/mnt/arch` below is only used when you edit it from another
+system.
+
+```bash
+git clone https://github.com/hovapia30/marble-pkgs
+cd marble-pkgs
+
+# 1. firmware tarball (~190 MB, built from this phone's own blobs).
+#    make-repo.sh does this automatically if the tarball is missing, but doing
+#    it by hand shows the size and the checksum before anything else runs:
+scripts/pack-firmware.sh / packages/xiaomi-marble-firmware/
+
+# 2. build every package and add it to a local repository
+scripts/make-repo.sh /var/cache/marble-repo --register
+
+#    --register writes this to /etc/pacman.conf and runs `pacman -Sy`:
+#      [marble]
+#      SigLevel = Optional TrustAll
+#      Server = file:///var/cache/marble-repo
+#
+#    Without --register, add the section by hand and run `pacman -Sy`, or
+#    pacman will answer "target not found: marble-setup".
+#
+#    Do not continue until the summary shows every expected package as "ok".
+
+# 3. install, then remove the hand-made leftovers
+pacman -S --needed marble-setup
+scripts/cleanup-drift.sh --apply
+
+# 4. verify
+marble-doctor
+```
+
+Order matters: build first, install second, delete leftovers third.
+`cleanup-drift.sh --apply` refuses to run while `marble-device-support`,
+`marble-tools` and `marble-config` are not installed, because it deletes the
+hand-made copies of the same udev rules and units.
+
+See [docs/PACKAGING.md](docs/PACKAGING.md) for hosting the binary repository on
+GitHub Releases.
+
+## License
+
+Packaging, scripts and configuration: MIT. Upstream components keep their own
+licenses; firmware blobs are proprietary and are not distributed in this tree.
+

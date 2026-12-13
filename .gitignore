@@ -1,0 +1,22 @@
+# build products
+repo/
+*.pkg.tar.zst
+*.pkg.tar.xz
+*.tar.zst
+pkg/
+src/
+*.db
+*.db.tar.gz
+*.files
+*.files.tar.gz
+# firmware payload (built by scripts/pack-firmware.sh, published as an asset)
+marble-firmware-*.tar.zst
+# makepkg artefacts
+packages/*/pkg/
+packages/*/src/
+# private operations notes (MAC, password, EFS/IMEI details)
+docs/private/
+# built helpers (package() builds them with make)
+packages/marble-device-support/files/marble-touchboost
+packages/marble-device-support/files/marble-camera
+packages/marble-device-support/files/marble-fpc-sensor
