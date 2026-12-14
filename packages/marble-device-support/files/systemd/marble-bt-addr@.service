@@ -1,0 +1,14 @@
+[Unit]
+StartLimitIntervalSec=30
+StartLimitBurst=2
+Description=Set the modem-provided Bluetooth address on %I
+BindsTo=sys-subsystem-bluetooth-devices-%i.device
+After=sys-subsystem-bluetooth-devices-%i.device
+
+[Service]
+TimeoutStartSec=180
+Type=oneshot
+ExecStart=/usr/libexec/marble-helper bt-addr %i
+RestartForceExitStatus=75
+RestartSec=5s
+RemainAfterExit=yes

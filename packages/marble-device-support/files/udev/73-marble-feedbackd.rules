@@ -1,0 +1,8 @@
+# feedbackd 0.8 ships a rule for the out-of-tree "spmi_haptics" input name,
+# but mainline qcom-spmi-haptics registers "qcom-spmi-haptics". Without the
+# FEEDBACKD_TYPE=vibra tag feedbackd has no vibra device and every Vibrate()
+# D-Bus call returns false ("feedbackd vibration failed" in kwin_wayland).
+ACTION=="remove", GOTO="marble_feedbackd_end"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="qcom-spmi-haptics", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT}=="1", SUBSYSTEMS=="input", ATTRS{name}=="qcom,hv-haptics", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra"
+LABEL="marble_feedbackd_end"

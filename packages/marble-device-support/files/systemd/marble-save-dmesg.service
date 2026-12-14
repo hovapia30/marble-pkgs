@@ -1,0 +1,13 @@
+[Unit]
+Description=Marble: append boot diagnostics to ESP for black-screen debugging
+After=multi-user.target
+ConditionPathExists=/usr/libexec/marble-save-dmesg
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/marble-save-dmesg
+RemainAfterExit=yes
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

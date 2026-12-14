@@ -1,0 +1,13 @@
+[Unit]
+Description=Marble USB rescue login on %I
+Requires=marble-usb-console.service
+After=marble-usb-console.service systemd-logind.service
+
+[Service]
+ExecStart=/usr/libexec/marble-rescue-login %I $TERM
+Restart=always
+RestartSec=2
+Type=simple
+
+[Install]
+WantedBy=multi-user.target

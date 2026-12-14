@@ -1,0 +1,21 @@
+[Unit]
+Description=Qualcomm Remote Filesystem Service (modem EFS)
+After=qrtr-ns.service tqftpserv.service
+Wants=qrtr-ns.service tqftpserv.service
+Before=ModemManager.service
+
+[Service]
+Type=simple
+# EFS images live in /var/lib/rmtfs (modem_fs1, modem_fs2, modem_fsc,
+# modem_fsg) and are seeded once from the phone's own modem partitions.
+# Runtime never touches the Android partitions: -o selects the image
+# directory instead of -P (GPT partitions), and writes go to the copies.
+# -s lets rmtfs start the modem remoteproc once the QRTR name service and
+# the PD mapper are available.
+ExecStartPre=/usr/bin/modprobe -a qrtr qrtr-smd qcom_pd_mapper
+ExecStart=/usr/bin/rmtfs -s -o /var/lib/rmtfs
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

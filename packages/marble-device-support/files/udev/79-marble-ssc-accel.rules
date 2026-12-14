@@ -1,0 +1,10 @@
+# iio-sensor-proxy 3.9 enables SSC accelerometer only through a udev tag.
+# The packaged rules only tag fastrpc-* with ssc-light ssc-compass, so
+# HasAccelerometer stayed false and KWin always read AccelerometerOrientation
+# as "undefined". marble's accel sits behind SLPI/SSC, so opt it in here.
+# NOTE: 79- must run before 80-iio-sensor-proxy.rules (its empty check and
+# SYSTEMD_WANTS live there).
+SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel"
+# Proximity is still marked experimental upstream and is not needed for the
+# display; uncomment to let iio-sensor-proxy claim it as well.
+#SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-proximity"

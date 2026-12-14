@@ -1,0 +1,11 @@
+[Unit]
+Description=Marble: Goodix touch IRQ thread frequency floor (first-tap latency)
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/libexec/marble-input-latency
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

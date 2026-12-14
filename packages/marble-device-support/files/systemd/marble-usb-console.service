@@ -1,0 +1,14 @@
+[Unit]
+Description=Marble: CDC-ACM USB rescue console
+# /dev/ttyGS0 appears only after configfs has bound a UDC.
+After=local-fs.target
+ConditionPathExists=/usr/libexec/usb-gadget
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/usb-gadget
+TimeoutStartSec=150
+
+[Install]
+WantedBy=multi-user.target
