@@ -1,0 +1,128 @@
+# Maintainer: YOURNAME <you@example.com>
+#
+# Hardware support layer for the Xiaomi Marble (SM7475): udev rules, systemd
+# units, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment drop-ins and
+# the small C helpers. Arch flavour only (the Debian/Void branches of the
+# upstream tree are intentionally not packaged here).
+#
+# The file payload is a copy of the former standalone git tree
+# (marble-device-support) plus the files that until now existed only on the
+# installed system:
+#   udev/73-marble-feedbackd.rules     (FEEDBACKD_TYPE=vibra)
+#   udev/79-marble-ssc-accel.rules     (ssc-accel opt-in for iio-sensor-proxy)
+#   (the MAC fallback rule moved into marble-firstboot: one source of truth)
+#   systemd/marble-input-latency.service
+#   scripts/marble-input-latency
+#
+# udev/90-iio-sensor-proxy-ssc-accel-proximity.rules is deliberately not
+# installed: 79-marble-ssc-accel.rules replaces it (it must run before
+# 80-iio-sensor-proxy.rules, where the "no type" check and SYSTEMD_WANTS live).
+
+pkgname=marble-device-support
+pkgver=2026.12.15
+pkgrel=1
+pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
+arch=('aarch64')
+url="https://github.com/YOURNAME/marble-pkgs"
+license=('MIT')
+depends=('systemd' 'alsa-ucm-conf' 'wireplumber')
+makedepends=('gcc' 'pkgconf')
+# marble-camera links GStreamer; it is built but stays disabled until the
+# camera work is resumed.
+depends+=('gstreamer' 'gst-plugins-base-libs')
+backup=()
+options=('!strip')
+
+# The payload lives in files/ next to this PKGBUILD, so configs are edited in
+# git and packaged directly; no per-change tarball step.
+source=()
+sha256sums=()
+
+build() {
+    cd "${startdir}/files"
+    make marble-touchboost marble-camera
+}
+
+package() {
+    cd "${startdir}/files"
+    install -d "${pkgdir}"/usr/{libexec,lib,share,bin}
+
+    # --- helpers and daemons ------------------------------------------------
+    install -m 755 marble-touchboost marble-camera "${pkgdir}/usr/libexec/"
+    for s in marble-helper marble-input-latency; do
+        install -m 755 "scripts/$s" "${pkgdir}/usr/libexec/$s"
+    done
+    install -m 755 scripts/marble-hardware-tuning.sh "${pkgdir}/usr/libexec/"
+    install -m 755 scripts/marble-panel-on.sh       "${pkgdir}/usr/libexec/marble-panel-on"
+    install -m 755 scripts/marble-compositor-boost.sh "${pkgdir}/usr/libexec/marble-compositor-boost"
+    install -m 755 scripts/marble-save-dmesg.sh     "${pkgdir}/usr/libexec/marble-save-dmesg"
+    install -m 755 scripts/marble-current-user      "${pkgdir}/usr/libexec/marble-current-user"
+    install -m 755 scripts/marble-rescue-login      "${pkgdir}/usr/libexec/marble-rescue-login"
+    install -m 755 scripts/usb-gadget               "${pkgdir}/usr/libexec/usb-gadget"
+
+    # --- config drop-ins ----------------------------------------------------
+    install -Dm 644 modprobe/marble-camera.conf  "${pkgdir}/usr/lib/modprobe.d/marble-camera.conf"
+    install -Dm 644 modprobe/marble-wlan.conf    "${pkgdir}/usr/lib/modprobe.d/marble-wlan.conf"
+    install -Dm 644 modules-load/modules-load.conf "${pkgdir}/usr/lib/modules-load.d/marble.conf"
+    install -Dm 644 sysctl/99-marble-vm.conf     "${pkgdir}/usr/lib/sysctl.d/99-marble-vm.conf"
+    install -Dm 644 environment/90-xiaomi-marble.conf "${pkgdir}/usr/lib/environment.d/90-xiaomi-marble.conf"
+    install -Dm 644 systemd/sleep.conf.d/30-marble.conf "${pkgdir}/usr/lib/systemd/sleep.conf.d/30-marble.conf"
+
+    # --- ALSA UCM -----------------------------------------------------------
+    install -Dm 644 alsa/ucm2/conf.d/sm8450/SM8475-Xiaomi-Marble.conf \
+        "${pkgdir}/usr/share/alsa/ucm2/conf.d/sm8450/SM8475-Xiaomi-Marble.conf"
+    install -d "${pkgdir}/usr/share/alsa/ucm2/Qualcomm/sm8450/xiaomi-marble"
+    install -m 644 alsa/ucm2/Qualcomm/sm8450/xiaomi-marble/*.conf \
+        "${pkgdir}/usr/share/alsa/ucm2/Qualcomm/sm8450/xiaomi-marble/"
+
+    # --- WirePlumber --------------------------------------------------------
+    install -Dm 644 wireplumber/50-marble-camera.conf "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/50-marble-camera.conf"
+    install -Dm 644 wireplumber/51-marble-audio.conf  "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/51-marble-audio.conf"
+
+    # --- libcamera IPA ------------------------------------------------------
+    install -Dm 644 camera/imx355.yaml "${pkgdir}/usr/share/libcamera/ipa/simple/imx355.yaml"
+    install -Dm 644 camera/COPYING "${pkgdir}/usr/share/doc/marble-device-support/camera-COPYING"
+
+    # --- NetworkManager dispatcher -----------------------------------------
+    install -Dm 755 network-manager/90-marble-voice-profile \
+        "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/no-wait.d/90-marble-voice-profile"
+    ln -sfn no-wait.d/90-marble-voice-profile \
+        "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-marble-voice-profile"
+
+    # --- udev ---------------------------------------------------------------
+    for r in 60-marble-storage.rules 61-marble-gpu.rules 72-marble-camera.rules \
+             73-marble-feedbackd.rules 79-marble-ssc-accel.rules \
+             80-marble-bluetooth.rules 81-libssc-xiaomi-marble.rules \
+             90-marble-internal-storage.rules; do
+        install -Dm 644 "udev/$r" "${pkgdir}/usr/lib/udev/rules.d/$r"
+    done
+    install -Dm 644 udev/hwdb.d/61-marble-touchscreen.hwdb \
+        "${pkgdir}/usr/lib/udev/hwdb.d/61-marble-touchscreen.hwdb"
+
+    # --- systemd units ------------------------------------------------------
+    for u in systemd/*.service; do
+        install -Dm 644 "$u" "${pkgdir}/usr/lib/systemd/system/$(basename "$u")"
+    done
+    install -Dm 644 systemd/marble-camera@video43.service.d/10-sensor.conf \
+        "${pkgdir}/usr/lib/systemd/system/marble-camera@video43.service.d/10-sensor.conf"
+
+    # Arch-correct drop-ins (systemd/arch/): rmtfs, tqftpserv, qrtr-ns,
+    # ModemManager, iio-sensor-proxy.
+    install -d "${pkgdir}/usr/lib/systemd/system"
+    ( cd systemd/arch && find . -type f -printf '%P\n' | while read -r f; do
+        install -Dm 644 "$f" "${pkgdir}/usr/lib/systemd/system/$f"
+    done )
+
+    # --- presets instead of hand-made .wants symlinks ----------------------
+    install -d "${pkgdir}/usr/lib/systemd/system-preset"
+    cat > "${pkgdir}/usr/lib/systemd/system-preset/90-marble.preset" <<'EOF'
+enable marble-compositor-boost.service
+enable marble-hardware-tuning.service
+enable marble-input-latency.service
+enable marble-panel-on.service
+enable marble-save-dmesg.service
+enable marble-touchboost.service
+enable marble-usb-console.service
+enable marble-rescue-getty@ttyGS0.service
+EOF
+}

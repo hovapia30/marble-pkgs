@@ -1,0 +1,73 @@
+#!/bin/sh
+# usb-gadget -- bring up a CDC-ACM serial gadget on the USB-C port.
+#
+# Installed as /usr/libexec/usb-gadget and started by marble-usb-console.service.
+#
+# Rescue console: connect the phone to a PC and open
+#
+#     picocom -b 115200 /dev/ttyACM0
+#
+# (the PC names the port /dev/ttyACM0 or /dev/ttyACM1, see dmesg there).
+# On the phone the port is /dev/ttyGS0, where the agetty-ttyGS0 service runs a
+# login. With CONFIG_U_SERIAL_CONSOLE and console=ttyGS0,115200 on the kernel
+# cmdline the kernel log is printed to the same port as well.
+#
+# Tunables: USB_GADGET_NAME, USB_GADGET_PRODUCT, USB_GADGET_UDC_TIMEOUT.
+set -eu
+
+NAME=${USB_GADGET_NAME:-marble}
+PRODUCT=${USB_GADGET_PRODUCT:-Marble rescue console}
+CONFIGFS=${USB_GADGET_CONFIGFS:-/sys/kernel/config}
+TIMEOUT=${USB_GADGET_UDC_TIMEOUT:-90}
+G=$CONFIGFS/usb_gadget/$NAME
+
+log() { printf '[usb-gadget] %s\n' "$*"; }
+
+if ! mountpoint -q "$CONFIGFS"; then
+	mkdir -p "$CONFIGFS"
+	if ! mount -t configfs none "$CONFIGFS"; then
+		log "configfs is not mountable at $CONFIGFS"
+		exit 1
+	fi
+fi
+
+# The dwc3 UDC only appears once the glue and the eUSB2 repeater probed.
+i=0
+UDC=
+while [ -z "$UDC" ] && [ "$i" -lt "$TIMEOUT" ]; do
+	UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1 || true)
+	[ -n "$UDC" ] || { sleep 1; i=$((i + 1)); }
+done
+if [ -z "$UDC" ]; then
+	log "no UDC after ${TIMEOUT}s (USB controller not in peripheral mode?)"
+	exit 1
+fi
+
+if [ ! -d "$G" ]; then
+	log "creating gadget $NAME (UDC $UDC)"
+	mkdir -p "$G"
+	echo 0x1d6b > "$G/idVendor"	# Linux Foundation
+	echo 0x0104 > "$G/idProduct"	# Multifunction Composite Gadget
+	echo 0x0100 > "$G/bcdDevice"
+	echo 0x0200 > "$G/bcdUSB"
+
+	mkdir -p "$G/strings/0x409"
+	hostname=$(cat /etc/hostname 2>/dev/null || true)
+	echo "${hostname:-marble}" > "$G/strings/0x409/serialnumber"
+	echo "Xiaomi" > "$G/strings/0x409/manufacturer"
+	echo "$PRODUCT" > "$G/strings/0x409/product"
+
+	mkdir -p "$G/configs/c.1/strings/0x409"
+	echo "ACM serial" > "$G/configs/c.1/strings/0x409/configuration"
+	echo 250 > "$G/configs/c.1/MaxPower"
+
+	mkdir -p "$G/functions/acm.usb0"
+	ln -s "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
+fi
+
+if [ "$(cat "$G/UDC" 2>/dev/null || true)" = "$UDC" ]; then
+	log "already bound to $UDC"
+else
+	echo "$UDC" > "$G/UDC"
+	log "bound to $UDC"
+fi

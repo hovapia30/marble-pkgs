@@ -1,0 +1,159 @@
+#!/bin/sh
+# marble: device-side oneshots and daemons; select one with $1.
+
+mac_restore() {
+	set -eu
+	PERSIST_SRC=/persist/qca6490/wlan_mac.bin
+	WLAN_MAC_FILE=/lib/firmware/ath11k/WCN6855/hw2.1/wlan_mac.bin
+	MNT=/run/marble-persist
+	src=
+
+	if [ -f "$PERSIST_SRC" ]; then
+		src=$PERSIST_SRC
+	else
+		mkdir -p "$MNT"
+		if ! mountpoint -q "$MNT"; then
+			# PARTLABEL may not be in udev yet this early; retry while UFS probes.
+			persist_dev=$(findfs PARTLABEL=persist 2>/dev/null || true)
+			i=0
+			while [ -z "$persist_dev" ] && [ $i -lt 20 ]; do
+				sleep 0.5
+				persist_dev=$(findfs PARTLABEL=persist 2>/dev/null || true)
+				i=$((i + 1))
+			done
+			if [ -z "$persist_dev" ]; then
+				echo "persist partition never appeared; WLAN MAC cannot be restored" >&2
+				exit 1
+			fi
+			mount -o ro,nosuid,nodev "$persist_dev" "$MNT"
+		fi
+		src="$MNT/qca6490/wlan_mac.bin"
+	fi
+
+	if [ ! -f "$src" ]; then
+		if [ -f "$WLAN_MAC_FILE" ]; then
+			echo "no wlan_mac.bin under persist; using the installed $WLAN_MAC_FILE" >&2
+			modprobe ath11k_pci || true
+		else
+			echo "no wlan_mac.bin under persist; leaving WLAN down (no factory MAC)" >&2
+		fi
+		exit 0
+	fi
+
+	# Copy unconditionally: a stale file would pin the wrong address forever.
+	install -Dm644 "$src" "$WLAN_MAC_FILE"
+
+	if [ "$src" != "$PERSIST_SRC" ]; then
+		umount "$MNT" 2>/dev/null || true
+		rmdir "$MNT" 2>/dev/null || true
+	fi
+
+	modprobe ath11k_pci
+}
+
+# BlueZ 5.85 needs pollable stdin for non-interactive management commands.
+bt_mgmt() {
+	true | timeout 5 btmgmt --index "$index" "$@"
+}
+
+bt_addr() {
+	set -eu
+	controller=${1:-}
+	index=${controller#hci}
+	case "$index" in
+		'' | *[!0-9]*) echo "Invalid HCI controller: $controller" >&2; return 1 ;;
+	esac
+	if ! grep -Fxq 'OF_COMPATIBLE_0=qcom,wcn6855-bt' "/sys/class/bluetooth/$controller/device/uevent"; then
+		echo "$controller is not the onboard WCN6855" >&2
+		return 1
+	fi
+
+	# The controller appears long before the modem's QRTR node. Wait for it
+	# here instead of failing and being restarted by systemd.
+	reply=
+	i=0
+	while [ "$i" -lt 60 ]; do
+		if reply=$(LC_ALL=C timeout 10 qmicli -d qrtr://0 --dms-get-mac-address=bt 2>/dev/null); then
+			break
+		fi
+		reply=
+		i=$((i + 1))
+		sleep 2
+	done
+	if [ -z "$reply" ]; then
+		echo "modem did not provide a Bluetooth address for $controller; keeping the controller default" >&2
+		return 0
+	fi
+	# QMI DMS returns the six Bluetooth address octets least significant first.
+	addr=$(printf '%s\n' "$reply" | LC_ALL=C awk '
+		NF == 1 && split($1, byte, ":") == 6 {
+			for (i = 1; i <= 6; i++)
+				if (byte[i] !~ /^[[:xdigit:]][[:xdigit:]]$/) next
+			addr = byte[6] ":" byte[5] ":" byte[4] ":" byte[3] ":" byte[2] ":" byte[1]
+			count++
+		}
+		END { if (count == 1) print toupper(addr) }
+	')
+	case "$addr" in
+	''|00:00:00:00:00:00|FF:FF:FF:FF:FF:FF)
+		echo "Modem DMS returned an invalid Bluetooth address for $controller" >&2
+		return 1
+		;;
+	esac
+
+	# The sysfs add event precedes QCA setup. The normal management index
+	# appears only after the controller has a valid public address.
+	requested=no
+	i=0
+	while [ "$i" -lt 30 ]; do
+		current=$(bt_mgmt info 2>/dev/null | awk '$1 == "addr" {print toupper($2); exit}')
+		if [ -n "$current" ]; then
+			if [ "$current" = "$addr" ]; then
+				echo "$controller public address verified: $addr"
+				return 0
+			fi
+			echo "$controller already has address $current, expected $addr" >&2
+			return 1
+		fi
+		if [ "$requested" = no ] && bt_mgmt config 2>/dev/null | grep -Eq 'missing options:.* public-address( |$)'; then
+			bt_mgmt public-addr "$addr"
+			requested=yes
+		fi
+		sleep 1
+		i=$((i + 1))
+	done
+	echo "$controller did not register with its factory Bluetooth address ($addr)" >&2
+	return 1
+}
+
+# The modem enables IMS only after the AP pushes the IMSS setting.
+ims_enable() {
+	set -eu
+
+	# apply uses both IMS settings (18) and IMS application (33) on node 0.
+	i=0
+	while [ "$i" -lt 90 ]; do
+		if qrtr-lookup | awk '
+			$1 == 18 && $4 == 0 { settings = 1 }
+			$1 == 33 && $4 == 0 { application = 1 }
+			END { exit !(settings && application) }
+		'; then
+			exec /usr/libexec/marble-imsctl apply
+		fi
+		i=$((i + 1))
+		sleep 2
+	done
+
+	echo "Modem QRTR node 0 did not advertise both IMS settings (18) and IMS application (33)" >&2
+	exit 1
+}
+
+case ${1:-} in
+	mac-restore) mac_restore ;;
+	bt-addr) bt_addr "${2:-}" ;;
+	ims-enable) ims_enable ;;
+	*)
+		echo "usage: $0 {mac-restore|bt-addr|ims-enable}" >&2
+		exit 2
+		;;
+esac

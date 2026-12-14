@@ -1,0 +1,25 @@
+#!/bin/sh
+# marble-input-latency: make the very first touch after an idle period cheap.
+#
+# The Goodix Berlin driver uses a threaded IRQ handler that reads the report
+# over SPI. On an idle system that thread wakes on a little core running at the
+# minimum frequency, so the SPI read starts before schedutil has ramped up and
+# the tap is already late before libinput even sees it.
+#
+# Give the goodix IRQ thread an immediate frequency floor via uclamp.min, and
+# keep it on the big cluster. The kernel's irq threads are already SCHED_FIFO,
+# so this is only about the clock request being instant.
+while :; do
+    for comm in /proc/[0-9]*/comm; do
+        pid=${comm#/proc/}
+        pid=${pid%/comm}
+        name=$(cat "$comm" 2>/dev/null) || continue
+        case "$name" in
+            irq/*goodix*)
+                uclampset -m 1024 -a -p "$pid" 2>/dev/null
+                taskset -pc 4-7 "$pid" >/dev/null 2>&1
+                ;;
+        esac
+    done
+    sleep 10
+done

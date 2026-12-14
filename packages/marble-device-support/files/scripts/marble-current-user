@@ -1,0 +1,42 @@
+#!/bin/sh
+# marble-current-user -- print the account the desktop session and the USB
+# rescue console should use, then exit 0. Exits 1 when there is none.
+#
+# Order of preference:
+#   1. MARBLE_USER from /etc/marble/device.conf (must exist in /etc/passwd);
+#   2. the first human account in /etc/passwd: uid 1000..59999, home directory
+#      present, shell not nologin/false.
+#
+# Read-only: it never creates, changes or locks an account. Packages in this
+# repository do not create users either; the account is expected to exist
+# before marble-firstboot runs.
+set -u
+
+conf=/etc/marble/device.conf
+if [ -r "$conf" ]; then
+    # shellcheck disable=SC1090
+    . "$conf"
+fi
+
+if [ -n "${MARBLE_USER:-}" ]; then
+    if getent passwd "$MARBLE_USER" >/dev/null 2>&1; then
+        printf '%s\n' "$MARBLE_USER"
+        exit 0
+    fi
+    printf 'marble-current-user: MARBLE_USER=%s is not in /etc/passwd\n' \
+        "$MARBLE_USER" >&2
+fi
+
+while IFS=: read -r name _ uid _ _ home shell; do
+    case "$uid" in ''|*[!0-9]*) continue ;; esac
+    [ "$uid" -ge 1000 ] || continue
+    [ "$uid" -lt 60000 ] || continue
+    case "$shell" in
+        ""|*/nologin|*/false) continue ;;
+    esac
+    [ -d "$home" ] || continue
+    printf '%s\n' "$name"
+    exit 0
+done < /etc/passwd
+
+exit 1

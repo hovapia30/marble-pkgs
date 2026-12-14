@@ -1,0 +1,14 @@
+#!/bin/sh
+# marble-rescue-login TTY [TERM] -- agetty on the USB serial console.
+# Autologs the current desktop account when marble-current-user finds one,
+# otherwise presents a normal login prompt.
+set -u
+
+tty=${1:?usage: marble-rescue-login TTY [TERM]}
+term=${2:-}
+
+user=$(/usr/libexec/marble-current-user 2>/dev/null || true)
+if [ -n "$user" ]; then
+    exec /usr/bin/agetty --autologin "$user" --noclear 115200 "$tty" $term
+fi
+exec /usr/bin/agetty --noclear 115200 "$tty" $term
