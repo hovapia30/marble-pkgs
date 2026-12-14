@@ -1,0 +1,181 @@
+#!/bin/sh
+# marble-doctor -- one-shot health check for the Marble userspace.
+#
+# Exit code 0: everything that must work, works.
+# Exit code 1: at least one FAIL. WARN items are informational.
+#
+# Usage: marble-doctor [-q]      (-q prints only FAIL/WARN)
+set -u
+
+QUIET=0
+[ "${1:-}" = "-q" ] && QUIET=1
+
+FAILS=0
+WARNS=0
+ok()   { [ "$QUIET" = 1 ] || printf '  ok    %s\n' "$*"; }
+warn() { WARNS=$((WARNS + 1)); printf '  warn  %s\n' "$*"; }
+fail() { FAILS=$((FAILS + 1)); printf '  FAIL  %s\n' "$*"; }
+head_() { [ "$QUIET" = 1 ] || printf '\n== %s\n' "$*"; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+DEVICE_CONF=/etc/marble/device.conf
+[ -r "$DEVICE_CONF" ] && . "$DEVICE_CONF"
+
+head_ "boot"
+if grep -q 'root=PARTUUID=' /proc/cmdline; then
+    ok "root mounted by PARTUUID"
+else
+    warn "root is not mounted by PARTUUID: $(tr ' ' '\n' </proc/cmdline | grep '^root=')"
+fi
+if [ -d /sys/firmware/devicetree/base ]; then
+    model=$(tr -d '\0' </sys/firmware/devicetree/base/model 2>/dev/null)
+    case "$model" in
+        *[Mm]arble*) ok "device tree: $model" ;;
+        *) warn "unexpected device tree model: ${model:-unknown}" ;;
+    esac
+fi
+
+head_ "failed units"
+failed=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}')
+if [ -z "$failed" ]; then
+    ok "no failed units"
+else
+    fail "failed units: $(echo "$failed" | tr '\n' ' ')"
+fi
+
+head_ "firmware"
+FW=/usr/lib/firmware/ath11k/WCN6855/hw2.1
+for f in amss.bin m3.bin board.bin regdb.bin; do
+    if [ -s "$FW/$f" ]; then ok "$f present"; else fail "$f missing in $FW"; fi
+done
+if [ -s "$FW/wlan_mac.bin" ]; then
+    ok "wlan_mac.bin present"
+else
+    fail "wlan_mac.bin missing (run 'marble-firstboot' or check $DEVICE_CONF)"
+fi
+if [ -d /usr/lib/firmware/qcom/sm8475/xiaomi/marble ]; then
+    ok "SLPI/ADSP/modem firmware tree present"
+else
+    fail "xiaomi-marble-firmware not installed (qcom/sm8475/xiaomi/marble)"
+fi
+
+head_ "wi-fi"
+if ip link show wlp1s0 >/dev/null 2>&1; then
+    mac=$(cat /sys/class/net/wlp1s0/address 2>/dev/null)
+    if [ "$mac" = "00:00:00:00:00:00" ]; then
+        fail "wlp1s0 has an all-zero MAC"
+    else
+        ok "wlp1s0 MAC $mac"
+    fi
+    if command -v nmcli >/dev/null 2>&1; then
+        state=$(nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: '$1=="wlp1s0"{print $2}')
+        case "$state" in
+            connected|disconnected) ok "NetworkManager sees wlp1s0 ($state)" ;;
+            *) warn "wlp1s0 unknown to NetworkManager (${state:-absent})" ;;
+        esac
+    fi
+else
+    fail "wlp1s0 does not exist (ath11k did not probe)"
+fi
+
+head_ "modem"
+if systemctl is-active --quiet rmtfs.service; then ok "rmtfs active"; else fail "rmtfs not active"; fi
+if systemctl is-active --quiet ModemManager.service; then ok "ModemManager active"; else fail "ModemManager not active"; fi
+if have mmcli; then
+    if mmcli -L 2>/dev/null | grep -q '/Modem/'; then
+        ok "modem present: $(mmcli -L 2>/dev/null | head -1 | awk '{print $1}')"
+    else
+        fail "ModemManager has no modem"
+    fi
+fi
+if [ -d /var/lib/rmtfs ] && [ -n "$(ls -A /var/lib/rmtfs 2>/dev/null)" ]; then
+    ok "file-backed EFS in /var/lib/rmtfs"
+else
+    warn "file-backed EFS /var/lib/rmtfs is empty (first run may still populate it)"
+fi
+if systemctl is-active --quiet pd-mapper.service 2>/dev/null; then
+    warn "userspace pd-mapper is running; qcom_pd_mapper (kernel) is the expected one"
+fi
+
+head_ "sensors"
+if systemctl is-active --quiet iio-sensor-proxy.service; then
+    ok "iio-sensor-proxy active"
+else
+    warn "iio-sensor-proxy not active (D-Bus activated, may be idle)"
+fi
+if have busctl; then
+    accel=$(busctl --system get-property net.hadess.SensorProxy /net/hadess/SensorProxy \
+            net.hadess.SensorProxy HasAccelerometer 2>/dev/null | awk '{print $2}')
+    case "$accel" in
+        true) ok "accelerometer claimed by iio-sensor-proxy" ;;
+        false) fail "HasAccelerometer=false (check /usr/lib/udev/rules.d/79-marble-ssc-accel.rules)" ;;
+        *) warn "SensorProxy not reachable on the bus" ;;
+    esac
+fi
+if have ssccli; then
+    ok "ssccli available for manual sensor checks"
+fi
+
+head_ "haptics"
+found=0
+for d in /sys/class/input/event*; do
+    [ -r "$d/device/name" ] || continue
+    case "$(cat "$d/device/name" 2>/dev/null)" in
+        *qcom-spmi-haptics*|*qcom-hv-haptics*)
+            found=1
+            ev=/dev/input/$(basename "$d")
+            if udevadm info --query=property "$ev" 2>/dev/null | grep -q '^FEEDBACKD_TYPE=vibra'; then
+                ok "$ev tagged FEEDBACKD_TYPE=vibra"
+            else
+                fail "$ev has no FEEDBACKD_TYPE=vibra"
+            fi
+            ;;
+    esac
+done
+[ "$found" = 1 ] || fail "no haptics input device found"
+
+head_ "session"
+if [ -x /usr/libexec/marble-current-user ] && user=$(/usr/libexec/marble-current-user 2>/dev/null); then
+    ok "session account: $user"
+    sddm_user=$(sed -n 's/^User=//p' /etc/sddm.conf.d/10-wayland.conf 2>/dev/null | head -n 1)
+    if [ -n "$sddm_user" ]; then
+        if [ "$sddm_user" = "$user" ]; then
+            ok "SDDM autologin: $sddm_user"
+        else
+            warn "SDDM autologin is $sddm_user, session account is $user (reboot to refresh)"
+        fi
+    else
+        warn "SDDM autologin user not written yet (marble-firstboot does it at boot)"
+    fi
+else
+    warn "no desktop account found (set MARBLE_USER in $DEVICE_CONF)"
+fi
+
+head_ "compositor"
+if have getcap; then
+    if getcap /usr/bin/kwin_wayland 2>/dev/null | grep -q cap_sys_nice; then
+        ok "kwin_wayland has cap_sys_nice"
+    else
+        warn "kwin_wayland lacks cap_sys_nice (real-time priority will fail)"
+    fi
+fi
+
+head_ "versions"
+for p in kwin plasma-mobile iio-sensor-proxy libssc feedbackd; do
+    if have pacman; then
+        v=$(pacman -Q "$p" 2>/dev/null | awk '{print $2}')
+        [ -n "$v" ] && ok "$p $v" || warn "$p not installed"
+    fi
+done
+
+head_ "logs"
+if [ -d /var/log/journal ]; then ok "persistent journal enabled"; else warn "/var/log/journal missing"; fi
+if [ -L /var/log/boot-capture/latest ]; then
+    ok "boot capture: $(readlink -f /var/log/boot-capture/latest)"
+else
+    warn "no boot capture yet"
+fi
+
+printf '\n%d fail, %d warn\n' "$FAILS" "$WARNS"
+[ "$FAILS" -eq 0 ]

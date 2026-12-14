@@ -1,0 +1,94 @@
+#!/bin/sh
+# Capture kernel and journal logs for the first N seconds after boot.
+set -u
+
+DURATION="${BOOT_LOG_DURATION:-180}"
+OUT_ROOT="${BOOT_LOG_DIR:-/var/log/boot-capture}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BOOT_ID="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)"
+OUT="$OUT_ROOT/$STAMP-$BOOT_ID"
+
+mkdir -p "$OUT"
+ln -sfn "$OUT" "$OUT_ROOT/latest"
+
+{
+    echo "captured_at=$(date -Is)"
+    echo "boot_id=$BOOT_ID"
+    echo "duration=${DURATION}s"
+    echo "kernel=$(uname -a)"
+    echo "cmdline=$(cat /proc/cmdline 2>/dev/null || true)"
+} > "$OUT/meta.txt"
+
+# Kernel ring buffer: existing messages, then follow new ones.
+(
+    timeout "$DURATION" stdbuf -oL dmesg --time-format iso --follow > "$OUT/dmesg.log" 2>&1
+) &
+dmesg_pid=$!
+
+# Full journal for this boot: existing entries, then follow new ones.
+(
+    timeout "$DURATION" stdbuf -oL journalctl -b -f -o short-precise --no-pager > "$OUT/journal.log" 2>&1
+) &
+journal_pid=$!
+
+cleanup() {
+    kill "$dmesg_pid" "$journal_pid" 2>/dev/null || true
+    wait "$dmesg_pid" "$journal_pid" 2>/dev/null || true
+    exit 0
+}
+trap cleanup INT TERM
+
+wait "$dmesg_pid" "$journal_pid" 2>/dev/null || true
+
+# Final snapshot: state of the modem/sensor stack at the end of the capture.
+{
+    echo "===== snapshot $(date -Is) ====="
+    echo "--- failed units"
+    systemctl --failed --no-pager 2>&1 || true
+    for u in qrtr-ns rmtfs tqftpserv hexagonrpcd-sdsp ModemManager iio-sensor-proxy NetworkManager; do
+        echo "--- $u"
+        systemctl status --no-pager -l "$u" 2>&1 || true
+    done
+    echo "--- qrtr services"
+    qrtr-lookup 2>&1 || true
+    echo "--- modems"
+    timeout 10 mmcli -L 2>&1 || true
+    echo "--- remoteproc"
+    for r in /sys/class/remoteproc/*; do
+        [ -e "$r/name" ] || continue
+        echo "$(basename "$r"): $(cat "$r/name") = $(cat "$r/state" 2>/dev/null)"
+    done
+    echo "--- rmtfs EFS images"
+    ls -l /var/lib/rmtfs 2>&1 || true
+    echo "--- network"
+    ip -br a 2>&1 || true
+    nmcli -t -f DEVICE,STATE,CONNECTION device 2>&1 || true
+    echo "--- sensors (5 s)"
+    if command -v monitor-sensor >/dev/null 2>&1; then
+        timeout 5 monitor-sensor 2>&1 || true
+    else
+        echo "monitor-sensor not installed"
+    fi
+    echo "--- SensorProxy properties"
+    busctl --system get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer 2>&1 || true
+    busctl --system get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy AccelerometerOrientation 2>&1 || true
+    echo "--- fastrpc udev sensor tags"
+    udevadm info --query=property /dev/fastrpc-sdsp 2>&1 | grep -E 'IIO_SENSOR_PROXY_TYPE|DEVNAME' || true
+    echo "--- haptics udev tags"
+    for d in /sys/class/input/event*; do
+        [ -r "$d/device/name" ] || continue
+        case "$(cat "$d/device/name" 2>/dev/null)" in
+            *qcom-spmi-haptics*)
+                ev="/dev/input/$(basename "$d")"
+                echo "$ev: $(cat "$d/device/name")"
+                udevadm info --query=property "$ev" 2>&1 | grep -E 'FEEDBACKD_TYPE|ID_INPUT=' || true
+                ;;
+        esac
+    done
+    echo "--- ssccli accelerometer (3 s)"
+    if command -v ssccli >/dev/null 2>&1; then
+        timeout 8 ssccli --sensor accelerometer --timeout 3 2>&1 | tail -12 || true
+    else
+        echo "ssccli not installed"
+    fi
+} > "$OUT/snapshot.txt" 2>&1

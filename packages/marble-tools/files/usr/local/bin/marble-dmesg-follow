@@ -1,0 +1,14 @@
+#!/bin/sh
+# Follow the kernel ring buffer into the current boot-capture directory for
+# the whole session. boot-log-capture only keeps 5 minutes of journal; kernel
+# errors later (i2c/SPI timeouts, GPU faults, page-flip timeouts) otherwise
+# disappear from persistent storage.
+OUT_ROOT=/var/log/boot-capture
+i=0
+while [ ! -L "$OUT_ROOT/latest" ] && [ "$i" -lt 120 ]; do
+    sleep 0.5
+    i=$((i + 1))
+done
+[ -L "$OUT_ROOT/latest" ] || exit 0
+OUT=$(readlink -f "$OUT_ROOT/latest")
+exec timeout 21600 stdbuf -oL dmesg --time-format iso --follow > "$OUT/dmesg-full.log" 2>&1

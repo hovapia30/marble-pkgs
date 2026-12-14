@@ -1,0 +1,42 @@
+# Maintainer: YOURNAME <you@example.com>
+#
+# Diagnostics bundle. Everything here only reads the system, so it can be
+# installed on any Marble without changing behaviour.
+#
+#   marble-doctor        health check, exit 1 on FAIL  (usr/bin)
+#   boot-log-capture     5 min of dmesg+journal per boot (usr/local/bin)
+#   marble-dmesg-follow  6 h of dmesg into boot-capture (usr/local/bin)
+#   marble-lag-record    perf snapshot taken while input lags (usr/local/bin)
+#
+# The units stay in /usr/local/bin paths because that is where the running
+# install has them; moving them would leave stale copies behind.
+
+pkgname=marble-tools
+pkgver=2026.12.15
+pkgrel=1
+pkgdesc="Diagnostics for Xiaomi Marble: marble-doctor, boot log capture, input lag recorder"
+arch=('any')
+url="https://github.com/YOURNAME/marble-pkgs"
+license=('MIT')
+depends=('systemd' 'util-linux')
+optdepends=('ssccli: raw SSC sensor dumps'
+            'modemmanager: modem checks in marble-doctor'
+            'networkmanager: wi-fi checks in marble-doctor')
+source=()
+
+package() {
+    install -Dm 755 "${startdir}/files/usr/bin/marble-doctor" "${pkgdir}/usr/bin/marble-doctor"
+    for f in boot-log-capture marble-dmesg-follow marble-lag-record; do
+        install -Dm 755 "${startdir}/files/usr/local/bin/$f" "${pkgdir}/usr/local/bin/$f"
+    done
+    install -Dm 644 "${startdir}/files/usr/lib/systemd/system/boot-log-capture.service" \
+        "${pkgdir}/usr/lib/systemd/system/boot-log-capture.service"
+    install -Dm 644 "${startdir}/files/usr/lib/systemd/system/marble-dmesg-follow.service" \
+        "${pkgdir}/usr/lib/systemd/system/marble-dmesg-follow.service"
+
+    install -d "${pkgdir}/usr/lib/systemd/system-preset"
+    cat > "${pkgdir}/usr/lib/systemd/system-preset/91-marble-tools.preset" <<'EOF'
+enable boot-log-capture.service
+enable marble-dmesg-follow.service
+EOF
+}

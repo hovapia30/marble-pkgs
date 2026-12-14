@@ -1,0 +1,15 @@
+[Unit]
+Description=Follow kernel log into the boot capture directory
+After=local-fs.target boot-log-capture.service
+Wants=boot-log-capture.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/marble-dmesg-follow
+Nice=19
+IOSchedulingClass=idle
+Restart=no
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

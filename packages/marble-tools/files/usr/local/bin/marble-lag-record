@@ -1,0 +1,41 @@
+#!/bin/sh
+# Snapshot performance data while input is lagging.
+# Run it (sudo marble-lag-record [seconds]) at the moment the UI feels slow,
+# then share /var/log/marble-lag-*.txt.
+DUR=${1:-20}
+ls -1t /var/log/marble-lag-*.txt 2>/dev/null | tail -n +6 | xargs -r rm -f
+OUT="/var/log/marble-lag-$(date +%Y%m%d-%H%M%S).txt"
+exec >"$OUT" 2>&1
+echo "start $(date -Is) duration=${DUR}s"
+echo "--- cmdline: $(cat /proc/cmdline 2>/dev/null)"
+echo "--- governor: $(cat /sys/devices/system/cpu/cpufreq/policy*/scaling_governor 2>/dev/null | tr '\n' ' ')"
+i=0
+while [ "$i" -lt "$DUR" ]; do
+    ts=$(date +%H:%M:%S)
+    load=$(cut -d' ' -f1-3 /proc/loadavg)
+    cur=""
+    for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_cur_freq; do
+        [ -r "$f" ] && cur="$cur $(cat "$f")"
+    done
+    mn=""
+    for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_min_freq; do
+        [ -r "$f" ] && mn="$mn $(cat "$f")"
+    done
+    gpu=$(cat /sys/class/devfreq/*gpu*/cur_freq 2>/dev/null | tr '\n' ' ')
+    gmin=$(cat /sys/class/devfreq/*gpu*/min_freq 2>/dev/null | tr '\n' ' ')
+    temps=""
+    for z in /sys/class/thermal/thermal_zone*; do
+        [ -r "$z/temp" ] && temps="$temps $(cat "$z/type" 2>/dev/null)=$(cat "$z/temp" 2>/dev/null)"
+    done
+    top=$(ps -eo pcpu=,comm= --sort=-pcpu 2>/dev/null | head -4 | tr '\n' ';')
+    echo "$ts load=$load cur=$cur min=$mn gpu=$gpu gpu_min=$gmin temps=[$temps ] top=$top"
+    sleep 1
+    i=$((i + 1))
+done
+echo "--- journal, last 2 min (kwin/input/thermal/feedbackd)"
+journalctl -b --since "-2 min" -o short-precise --no-pager 2>/dev/null \
+    | grep -iE 'kwin|libinput|goodix|thermal|throttl|feedbackd' | tail -100
+echo "--- dmesg tail"
+dmesg 2>/dev/null | tail -40
+echo "--- done $(date -Is)"
+echo "saved to $OUT"
