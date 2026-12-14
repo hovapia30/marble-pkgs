@@ -1,0 +1,56 @@
+# Maintainer: YOURNAME <you@example.com>
+#
+# Meta package: "I want a working Marble userspace".
+#
+#   pacman -S marble-setup
+#
+# pulls in the device layer, the firmware, the host policy, the diagnostics and
+# the qcom helper daemons, then provisions per-device bits on first boot.
+#
+# Kernel, DTB and the ESP boot entry are NOT packages on purpose: this repo
+# only covers the rootfs. docs/INSTALL.md documents the required kernel
+# options and the extlinux entry; marble-doctor verifies the result.
+
+pkgname=marble-setup
+pkgver=2026.12.15
+pkgrel=1
+pkgdesc="Meta package: complete Xiaomi Marble userspace (firmware + support + config + tools)"
+arch=('any')
+url="https://github.com/YOURNAME/marble-pkgs"
+license=('MIT')
+depends=(
+    'xiaomi-marble-firmware'
+    'marble-device-support'
+    'marble-config'
+    'marble-tools'
+    'marble-qcom-tools'
+    # userspace stack the device layer expects
+    'iio-sensor-proxy' 'libssc' 'feedbackd'
+    'networkmanager' 'modemmanager' 'wireplumber' 'alsa-ucm-conf'
+    'sddm' 'plasma-mobile' 'plasma-keyboard' 'qmlkonsole'
+    'firefox' 'rtkit' 'libnotify'
+)
+optdepends=(
+    'hunspell-ru: Russian spell check'
+    'hunspell-en_us: English spell check'
+)
+source=()
+
+package() {
+    install -Dm 755 "${startdir}/files/usr/libexec/marble-firstboot" \
+        "${pkgdir}/usr/libexec/marble-firstboot"
+    install -Dm 644 "${startdir}/files/usr/lib/systemd/system/marble-firstboot.service" \
+        "${pkgdir}/usr/lib/systemd/system/marble-firstboot.service"
+    install -d "${pkgdir}/usr/lib/systemd/system-preset"
+    echo 'enable marble-firstboot.service' \
+        > "${pkgdir}/usr/lib/systemd/system-preset/92-marble-setup.preset"
+
+    install -d "${pkgdir}/usr/share/doc/${pkgname}"
+    cat > "${pkgdir}/usr/share/doc/${pkgname}/README" <<'EOF'
+Post-install:
+  1. edit /etc/marble/device.conf (WLAN MAC)
+  2. seed /var/lib/rmtfs from the modem partitions if it is empty
+  3. reboot, then run: marble-doctor
+Kernel/DTB/ESP are documented in docs/INSTALL.md of the marble-pkgs repo.
+EOF
+}

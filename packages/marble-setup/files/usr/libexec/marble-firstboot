@@ -1,0 +1,94 @@
+#!/bin/sh
+# marble-firstboot -- one-shot per-device provisioning, safe to re-run.
+#
+# What it does (and nothing else):
+#   1. writes wlan_mac.bin and the .link MACAddress from MARBLE_WLAN_MAC in
+#      /etc/marble/device.conf
+#   2. writes /etc/machine-id if it is empty
+#   3. makes sure the rmtfs EFS directory exists with sane permissions
+#   4. points SDDM autologin at the current desktop account
+#   5. drops the marker /var/lib/marble/.firstboot-done
+#
+# It runs on every boot and is idempotent, so changing MARBLE_USER in
+# device.conf takes effect after a reboot without editing anything else.
+#
+# It never touches Android partitions, never writes secrets, never changes
+# packages. Seeding /var/lib/rmtfs from the modem partitions is a deliberate
+# manual step, see docs/INSTALL.md.
+set -eu
+
+CONF=/etc/marble/device.conf
+FW=/usr/lib/firmware/ath11k/WCN6855/hw2.1
+MARK=/var/lib/marble/.firstboot-done
+
+log() { printf 'marble-firstboot: %s\n' "$*"; }
+
+if [ -r "$CONF" ]; then
+    # shellcheck disable=SC1090
+    . "$CONF"
+fi
+
+# 1. Wi-Fi MAC -------------------------------------------------------------
+LINK=/etc/systemd/network/90-marble-wlan.link
+mac=${MARBLE_WLAN_MAC:-}
+case "$mac" in
+    [0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F])
+        # A locally-administered address starting with 02: is the placeholder;
+        # it works but is not the handset's identity.
+        case "$mac" in
+            02:*) log "WARNING: MARBLE_WLAN_MAC is the placeholder $mac" ;;
+        esac
+        ;;
+    00:00:00:00:00:00) log "MARBLE_WLAN_MAC is all zero, keeping the placeholder"; mac="" ;;
+    *) if [ -n "$mac" ]; then log "MARBLE_WLAN_MAC is not a valid MAC, keeping the placeholder"; fi; mac="" ;;
+esac
+if [ -n "$mac" ]; then
+    install -d -m 755 "$FW"
+    if [ -s "$FW/wlan_mac.bin" ]; then
+        log "wlan_mac.bin already present, leaving it alone"
+    else
+        printf '%s' "$mac" | tr -d ':' | xxd -r -p > "$FW/wlan_mac.bin"
+        chmod 644 "$FW/wlan_mac.bin"
+        log "wrote $FW/wlan_mac.bin ($mac)"
+    fi
+    if [ -f "$LINK" ] && ! grep -q "^MACAddress=$mac$" "$LINK"; then
+        sed -i "s/^MACAddress=.*/MACAddress=$mac/" "$LINK"
+        log "set MACAddress=$mac in $LINK"
+    fi
+fi
+
+# 2. machine-id ------------------------------------------------------------
+if [ ! -s /etc/machine-id ]; then
+    systemd-machine-id-setup >/dev/null 2>&1 || \
+        tr -d '-' < /proc/sys/kernel/random/uuid > /etc/machine-id
+    log "generated /etc/machine-id"
+fi
+
+# 3. rmtfs EFS -------------------------------------------------------------
+install -d -m 755 /var/lib/rmtfs
+log "ensured /var/lib/rmtfs exists"
+
+# 4. session account -------------------------------------------------------
+# The packages never create an account. marble-current-user resolves it from
+# MARBLE_USER or from the first human account in /etc/passwd.
+SDDM=/etc/sddm.conf.d/10-wayland.conf
+if user=$(/usr/libexec/marble-current-user 2>/dev/null); then
+    if [ -f "$SDDM" ]; then
+        if grep -q '^User=' "$SDDM"; then
+            sed -i "s/^User=.*/User=$user/" "$SDDM"
+        elif grep -q '^Session=' "$SDDM"; then
+            sed -i "/^Session=/i User=$user" "$SDDM"
+        elif grep -q '^\[Autologin\]' "$SDDM"; then
+            sed -i "/^\[Autologin\]/a User=$user" "$SDDM"
+        fi
+        log "session account: $user"
+    fi
+else
+    log "no regular user found, SDDM will show the greeter"
+    log "set MARBLE_USER in $CONF to the account to use"
+fi
+
+# 5. marker ----------------------------------------------------------------
+install -d -m 755 "$(dirname "$MARK")"
+: > "$MARK"
+log "done"
