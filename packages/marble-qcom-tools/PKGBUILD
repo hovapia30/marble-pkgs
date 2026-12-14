@@ -1,0 +1,71 @@
+# Maintainer: YOURNAME <you@example.com>
+#
+# Userspace daemons of the Qualcomm stack that the modem and the sensor core
+# need. Until now these were `make install`ed by hand and owned by nobody.
+#
+# One package, five upstream projects (all linux-msm), because they are always
+# deployed together and versioned as a set on this device:
+#
+#   qrtr-ns          QRTR name service
+#   rmtfs            remote filesystem server (file-backed EFS)
+#   tqftpserv        TrustZone QFPROM/TQFT service
+#   pd-mapper        protection-domain mapper (not used: kernel qcom_pd_mapper)
+#   hexagonrpcd      FastRPC daemon (sdsp/adsp) + libhexagonrpc
+#
+# TODO before the first release build:
+#   - pin each _commit to the tag matching the binary that is installed today
+#     (`strings /usr/bin/qrtr-ns | grep -m1 -E '[0-9]+\.[0-9]+'`),
+#   - confirm each project's build system (meson vs make) against upstream,
+#   - drop pd-mapper from the package if qcom_pd_mapper stays the only mapper.
+
+pkgname=marble-qcom-tools
+pkgver=2026.12.15
+pkgrel=1
+pkgdesc="QRTR/rmtfs/tqftpserv/hexagonrpcd userspace for Xiaomi Marble"
+arch=('aarch64')
+url="https://github.com/YOURNAME/marble-pkgs"
+license=('BSD-3-Clause' 'MIT')
+depends=('glibc' 'libqrtr-glib' 'libqmi')
+makedepends=('meson' 'ninja' 'git' 'pkgconf')
+
+_qrtr_commit=HEAD
+_rmtfs_commit=HEAD
+_tqftpserv_commit=HEAD
+_pdmapper_commit=HEAD
+_hexagonrpc_commit=HEAD
+
+source=(
+    "qrtr::git+https://github.com/linux-msm/qrtr#commit=${_qrtr_commit}"
+    "rmtfs::git+https://github.com/linux-msm/rmtfs#commit=${_rmtfs_commit}"
+    "tqftpserv::git+https://github.com/linux-msm/tqftpserv#commit=${_tqftpserv_commit}"
+    "pd-mapper::git+https://github.com/linux-msm/pd-mapper#commit=${_pdmapper_commit}"
+    "hexagonrpc::git+https://github.com/linux-msm/hexagonrpc#commit=${_hexagonrpc_commit}"
+)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+build() {
+    cd "${srcdir}"
+    for p in qrtr rmtfs tqftpserv pd-mapper hexagonrpc; do
+        meson setup "build-$p" "$p" --prefix=/usr --buildtype=release
+        meson compile -C "build-$p"
+    done
+}
+
+package() {
+    cd "${srcdir}"
+    for p in qrtr rmtfs tqftpserv pd-mapper hexagonrpc; do
+        DESTDIR="${pkgdir}" meson install -C "build-$p" --no-rebuild
+    done
+
+    # The hexagonrpcd units come from upstream; the marble registry drop-in is
+    # shipped by marble-device-support so it survives an upgrade of this package.
+    install -d "${pkgdir}/usr/lib/systemd/system-preset"
+    cat > "${pkgdir}/usr/lib/systemd/system-preset/93-marble-qcom.preset" <<'EOF'
+enable qrtr-ns.service
+enable rmtfs.service
+enable tqftpserv.service
+enable hexagonrpcd-sdsp.service
+# pd-mapper stays disabled: qcom_pd_mapper in the kernel does the job.
+disable pd-mapper.service
+EOF
+}
