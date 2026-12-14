@@ -1,0 +1,52 @@
+# Maintainer: YOURNAME <you@example.com>
+#
+# Vendor firmware for the Xiaomi Marble (Poco F5 / Redmi Note 12 Turbo, SM7475).
+#
+# The blobs are NOT stored in git. They are shipped as a release asset built by
+# scripts/pack-firmware.sh from a live rootfs, because:
+#   - they are proprietary and do not belong in a source tree;
+#   - they are ~190 MB and change only when the phone firmware changes.
+#
+# Build (release):
+#   scripts/pack-firmware.sh /mnt/arch      # writes marble-firmware-<ver>.tar.zst
+#   sha256sum marble-firmware-<ver>.tar.zst  # put the hash into sha256sums
+#   makepkg -s
+# Build (local, tarball next to this PKGBUILD):
+#   makepkg --skipchecksums
+#
+# Deliberately NOT shipped: wlan_mac.bin. The MAC is per-device and is written
+# by marble-firstboot from /etc/marble/device.conf (marble-config).
+
+pkgname=xiaomi-marble-firmware
+pkgver=1.0
+pkgrel=1
+pkgdesc="Vendor firmware for Xiaomi Marble (SM7475): SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, hexagonfs sensor registry"
+arch=('aarch64')
+url="https://github.com/YOURNAME/marble-pkgs"
+license=('custom:proprietary')
+options=('!strip' '!emptydirs')
+provides=('xiaomi-marble-firmware-hexagonfs')
+conflicts=('firmware-xiaomi-marble' 'firmware-xiaomi-marble-hexagonfs')
+
+# Payload built by scripts/pack-firmware.sh, attached to a GitHub release.
+source=("marble-firmware-${pkgver}.tar.zst")
+sha256sums=('SKIP')
+
+package() {
+    # The tarball root is usr/ with the exact tree that must land in /.
+    cp -a "${srcdir}/usr" "${pkgdir}/"
+
+    # Per-device, written by marble-firstboot.
+    rm -f "${pkgdir}/usr/lib/firmware/ath11k/WCN6855/hw2.1/wlan_mac.bin"
+
+    # Never ship the disabled board-2 symlink: on marble the real board.bin is
+    # used, and a stale hw2.0 symlink used to crash ath11k with MHI_CB_EE_RDDM.
+    find "${pkgdir}" -name '*.marble-disabled' -delete
+
+    install -d "${pkgdir}/usr/share/licenses/${pkgname}"
+    cat > "${pkgdir}/usr/share/licenses/${pkgname}/README" <<'EOF'
+These firmware files are proprietary Qualcomm / Xiaomi blobs extracted from the
+device's own partitions. They are redistributed for the sole purpose of running
+Linux on the hardware they came with. No further license is granted.
+EOF
+}
