@@ -59,7 +59,7 @@ jobs:
         # --sign-auto signs every package and the database with the key
         # imported above (repo-add -s -k).
         # Firmware needs the phone's own partitions and is never built here:
-        # upload marble-firmware-<ver>.tar.zst to the release by hand.
+        # upload marble-firmware-<ver>.tar.zst to the draft release by hand.
         run: |
           sudo -u builder -H ./scripts/make-repo.sh repo --sign-auto \
               --skip xiaomi-marble-firmware --no-firmware
