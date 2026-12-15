@@ -49,6 +49,7 @@ scripts/pack-firmware.sh               build the firmware tarball from a rootfs
 scripts/cleanup-drift.sh               remove the pre-package leftovers
 docs/INSTALL.md                        kernel/DTB/ESP requirements
 docs/PACKAGING.md                      how the local repo is built and hosted
+CREDITS.md                             where the packaged work comes from
 ```
 
 ## Quick start on the phone
@@ -100,3 +101,5 @@ GitHub Releases.
 Packaging, scripts and configuration: MIT. Upstream components keep their own
 licenses; firmware blobs are proprietary and are not distributed in this tree.
 
+See [CREDITS.md](CREDITS.md) for the upstream projects this repository builds
+on, including [iLtanaka/marble-device-support](https://github.com/iLtanaka/marble-device-support).
