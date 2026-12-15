@@ -12,7 +12,7 @@ DTB and the ESP boot entry are deliberately **out of scope** — see
 
 | Package | Role |
 |---|---|
-| `xiaomi-marble-firmware` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, hexagonfs sensor registry. Shipped as a release asset, not stored in git. |
+| `xiaomi-marble-firmware` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, hexagonfs sensor registry. The blobs are plain files in the package directory, so CI packages them and the package installs from `[marble]` like the rest. |
 | `marble-device-support` | udev rules, systemd units and drop-ins, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment, tuning helpers (`marble-touchboost`, `marble-input-latency`, …). |
 | `marble-config` | Host-specific `/etc`: SDDM (autologin written per boot), NetworkManager (MAC policy, Life APN), journald, logind, `/etc/marble/device.conf`. All files are in `backup=()`. |
 | `marble-qcom-tools` | `qrtr-ns`, `rmtfs`, `tqftpserv`, `hexagonrpcd`, `pd-mapper` from linux-msm. |
@@ -45,7 +45,6 @@ identifier, not an identifier of the phone.
 packages/<name>/{PKGBUILD,files/...}   one directory per package
 scripts/bootstrap.sh                   fresh rootfs -> working phone
 scripts/make-repo.sh                   build all packages, repo-add, optional --register
-scripts/pack-firmware.sh               build the firmware tarball from a rootfs
 scripts/cleanup-drift.sh               remove the pre-package leftovers
 docs/INSTALL.md                        kernel/DTB/ESP requirements
 docs/PACKAGING.md                      how the local repo is built and hosted
@@ -62,12 +61,7 @@ system.
 git clone https://github.com/hovapia30/marble-pkgs
 cd marble-pkgs
 
-# 1. firmware tarball (~190 MB, built from this phone's own blobs).
-#    make-repo.sh does this automatically if the tarball is missing, but doing
-#    it by hand shows the size and the checksum before anything else runs:
-scripts/pack-firmware.sh / packages/xiaomi-marble-firmware/
-
-# 2. build every package and add it to a local repository
+# 1. build every package and add it to a local repository
 scripts/make-repo.sh /var/cache/marble-repo --register
 
 #    --register writes this to /etc/pacman.conf and runs `pacman -Sy`:
@@ -80,11 +74,11 @@ scripts/make-repo.sh /var/cache/marble-repo --register
 #
 #    Do not continue until the summary shows every expected package as "ok".
 
-# 3. install, then remove the hand-made leftovers
+# 2. install, then remove the hand-made leftovers
 pacman -S --needed marble-setup
 scripts/cleanup-drift.sh --apply
 
-# 4. verify
+# 3. verify
 marble-doctor
 ```
 
@@ -99,7 +93,7 @@ GitHub Releases.
 ## License
 
 Packaging, scripts and configuration: MIT. Upstream components keep their own
-licenses; firmware blobs are proprietary and are not distributed in this tree.
+licenses; firmware blobs are proprietary and are redistributed only for this device.
 
 See [CREDITS.md](CREDITS.md) for the upstream projects this repository builds
 on, including [iLtanaka/marble-device-support](https://github.com/iLtanaka/marble-device-support).

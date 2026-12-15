@@ -7,16 +7,13 @@
 #   --register        add the [marble] section to /etc/pacman.conf if missing
 #                     and run `pacman -Sy` (only useful when OUTDIR is the
 #                     directory named in Server=, i.e. /var/cache/marble-repo)
-#   --root ROOTFS     rootfs to take the firmware blobs from (default: /)
-#   --no-firmware     do not build the firmware tarball even if it is missing
 #   --skip NAME       skip a package by directory name (repeatable)
 #   --with NAME       also build a package marked _optin=1 (repeatable)
 #   --sign KEYID      sign every package (.sig) and the database (repo-add -s -k)
 #   --sign-auto       same, using the first secret key in the current keyring
 #
-# Firmware: xiaomi-marble-firmware needs marble-firmware-<ver>.tar.zst next to
-# its PKGBUILD. If it is missing, this script builds it with
-# scripts/pack-firmware.sh from ROOTFS before calling makepkg.
+# Firmware: xiaomi-marble-firmware ships its blobs as files/usr in the package
+# directory, so it builds like every other package.
 #
 # Notes:
 #   - makepkg needs fakeroot. On a normal Arch kernel the stock package is
@@ -28,8 +25,6 @@ set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")/.." && pwd)
 OUT="$here/repo"
 REGISTER=0
-ROOTFS=/
-NO_FIRMWARE=0
 SKIP=()
 WITH=()
 SIGN_KEY=""
@@ -37,9 +32,6 @@ SIGN_KEY=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --register) REGISTER=1; shift ;;
-        --root) ROOTFS=$2; shift 2 ;;
-        --root=*) ROOTFS=${1#*=}; shift ;;
-        --no-firmware) NO_FIRMWARE=1; shift ;;
         --skip) SKIP+=("$2"); shift 2 ;;
         --with) WITH+=("$2"); shift 2 ;;
         --sign) SIGN_KEY=$2; shift 2 ;;
@@ -74,19 +66,6 @@ mkdir -p "$OUT"
 # Arch ARM's makepkg.conf defaults to .xz; keep one format everywhere.
 export PKGEXT=${PKGEXT:-.pkg.tar.zst}
 export SRCEXT=${SRCEXT:-.src.tar.gz}
-
-# --- firmware payload -------------------------------------------------------
-fwdir="$here/packages/xiaomi-marble-firmware"
-fwver=$(sed -n 's/^pkgver=//p' "$fwdir/PKGBUILD")
-fwtar="$fwdir/marble-firmware-$fwver.tar.zst"
-if [ "$NO_FIRMWARE" = 0 ] && [ ! -f "$fwtar" ]; then
-    printf '\n== building firmware tarball from %s\n' "$ROOTFS"
-    "$here/scripts/pack-firmware.sh" "$ROOTFS" "$fwdir"
-fi
-if [ ! -f "$fwtar" ]; then
-    printf '!! %s is missing and --no-firmware was given\n' "$fwtar" >&2
-    printf '   xiaomi-marble-firmware cannot be built without it\n' >&2
-fi
 
 # --- build ------------------------------------------------------------------
 shopt -s nullglob

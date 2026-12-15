@@ -74,11 +74,10 @@ jobs:
         # makepkg refuses to run as root, hence the builder account.
         # --sign-auto signs every package and the database with the key
         # imported above (repo-add -s -k).
-        # Firmware needs the phone's own partitions and is never built here:
-        # upload marble-firmware-<ver>.tar.zst to the draft release by hand.
+        # The firmware blobs are plain files in the package directory, so the
+        # firmware package is built here too.
         run: |
-          sudo -u builder -H ./scripts/make-repo.sh repo --sign-auto \
-              --skip xiaomi-marble-firmware --no-firmware
+          sudo -u builder -H ./scripts/make-repo.sh repo --sign-auto
 
       - name: Upload artefacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -133,10 +132,9 @@ jobs:
           fi
 
       - name: Create draft release with assets
-        # Publishing is deliberately manual: the firmware tarball is built on
-        # the phone and has to be attached to the draft first. Publishing an
-        # immutable release without it would make the firmware impossible to
-        # add afterwards.
+        # Publishing is deliberately manual so a build can be reviewed before
+        # it becomes `latest`. Everything needed for installation is in the
+        # artefact, firmware package included.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -152,5 +150,5 @@ jobs:
           )
           gh release create "$tag" --verify-tag --draft \
             --title "marble-pkgs $tag" \
-            --notes "Signed pacman repository for $tag. Add marble-firmware-*.tar.zst before publishing." \
+            --notes "Signed pacman repository for $tag." \
             "${files[@]}"

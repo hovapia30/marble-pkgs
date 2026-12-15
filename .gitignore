@@ -12,8 +12,6 @@ pkg/
 *.db.tar.gz
 *.files
 *.files.tar.gz
-# firmware payload (built by scripts/pack-firmware.sh, published as an asset)
-marble-firmware-*.tar.zst
 # makepkg artefacts
 packages/*/pkg/
 packages/*/src/

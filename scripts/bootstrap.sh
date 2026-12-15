@@ -56,8 +56,6 @@ EOF
     pacman -Sy
 else
     say "no --repo given: building the packages locally"
-    # The firmware package reads a tarball that is not in git.
-    "$here/scripts/pack-firmware.sh" / "$here/packages/xiaomi-marble-firmware/"
     mapfile -t pkgs < <(find "$here/packages" -name PKGBUILD -printf '%h\n')
     for d in "${pkgs[@]}"; do
         ( cd "$d" && makepkg -s --noconfirm --needed )

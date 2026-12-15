@@ -2,14 +2,15 @@
 
 ## What lives where
 
-- **GitHub (git)** — `PKGBUILD`s, configs, scripts, documentation. Nothing
-  binary except the four KWin patches.
-- **GitHub Releases** — built `*.pkg.tar.zst`, `marble.db*` and
-  `marble-firmware-<ver>.tar.zst`. The same release doubles as the pacman
-  server.
+- **GitHub (git)** — `PKGBUILD`s, configs, scripts, documentation, the four
+  KWin patches, and the firmware blobs of `xiaomi-marble-firmware` under
+  `packages/xiaomi-marble-firmware/files/usr/`.
+- **GitHub Releases** — built `*.pkg.tar.zst` and `marble.db*`. The `repo-*`
+  releases double as the pacman server.
 
-Rationale: git should not carry 190 MB of firmware or rebuilt packages, and a
-`git clone` must not be needed just to fix one udev rule.
+Rationale: the firmware sits in the package directory as plain files, so CI
+packages it like any other file and it installs from `[marble]`. Rebuilt
+packages stay out of git; they are release assets.
 
 ## Building
 
@@ -20,11 +21,7 @@ Two options: a real Arch aarch64 machine, or the phone itself (see
 git clone https://github.com/hovapia30/marble-pkgs
 cd marble-pkgs
 
-# firmware: build the tarball from a live rootfs
-scripts/pack-firmware.sh /mnt/arch
-cp marble-firmware-1.0.tar.zst packages/xiaomi-marble-firmware/
-
-# everything else + repo-add
+# everything, firmware included
 scripts/make-repo.sh ./repo
 ```
 
@@ -35,8 +32,6 @@ Useful options:
 | Option | Effect |
 |---|---|
 | `--register` | append `[marble]` to `/etc/pacman.conf` if missing, then `pacman -Sy` |
-| `--root ROOTFS` | take firmware blobs from another rootfs than `/` |
-| `--no-firmware` | do not build the firmware tarball |
 | `--skip NAME` | skip a package directory (repeatable) |
 | `--with NAME` | build a package marked `_optin=1`; none ship here, the flag exists for packages that replace a core component |
 | `--sign KEYID` | sign every package (`.sig`) and the database (`repo-add -s -k`) |
@@ -56,8 +51,9 @@ Two details that matter when the build runs somewhere other than this phone:
   the rest of the `marble-*` set, `plasma-mobile` and friends — do not exist in
   any pacman repository, and installing them is pointless for a package that
   only carries `depends`.
-`xiaomi-marble-firmware` has `SKIP` in `sha256sums`; for a release, paste the
-hash printed by `pack-firmware.sh`.
+`xiaomi-marble-firmware` has no sources to fetch: `package()` copies
+`files/usr` into the package. The blobs are ordinary tracked files, so a change
+to them shows up in review like any other change.
 
 ## Installing on the phone
 
@@ -137,18 +133,16 @@ from the secret and `--sign-auto` uses it.
 
 ## Publishing a release
 
-A release is always created as a **draft**, all assets are attached, and only
-then is it published. This matters when immutable releases are enabled: once a
-release is published its assets and tag are locked, so a missing firmware
-tarball could no longer be added.
+A repository release is always created as a **draft**, its assets are attached,
+and only then is it published. Publishing by hand keeps a build reviewable
+before it becomes `latest`; immutable releases lock the assets and tag from that
+moment on, so this is the last chance to look at them.
 
-CI creates the draft automatically on a `repo-*` tag (see below). Attach the
-firmware built on the phone and publish:
+Everything needed for installation is in the draft, the firmware package
+included, so nothing has to be added by hand.
 
 ```bash
 tag=repo-$(date +%Y%m%d)            # the tag CI built, e.g. repo-20261215
-
-gh release upload "$tag" marble-firmware-*.tar.zst
 gh release edit "$tag" --draft=false --latest
 ```
 
@@ -164,9 +158,15 @@ gh release create "$tag" --verify-tag --draft \
     repo/*.pkg.tar.zst repo/*.pkg.tar.zst.sig \
     --title "marble-pkgs $tag" \
     --notes "Signed pacman repository for $tag."
-gh release upload "$tag" marble-firmware-*.tar.zst
 gh release edit "$tag" --draft=false --latest
 ```
+
+## Updating the firmware
+
+The blobs are tracked files under `packages/xiaomi-marble-firmware/files/usr/`,
+laid out exactly as they must appear in `/`. To change them, replace the files in
+that tree, bump `pkgrel` (or `pkgver` for a new blob set) and commit. Nothing is
+published separately: the next `repo-*` release carries the rebuilt package.
 
 pacman treats `releases/latest/download` like any HTTP directory: it only needs
 `marble.db` to exist at that base URL. `--latest` therefore matters — otherwise
@@ -187,9 +187,9 @@ GitHub limits worth knowing:
   tag or a compromised upstream branch cannot change what a signed package is
   built from. `sha256sums=('SKIP')` for `git+` sources is expected: makepkg
   cannot checksum a VCS checkout, and the commit id is the integrity anchor.
-- Tarball sources must carry a real `sha256sums` entry. The firmware PKGBUILD
-  has `SKIP` only while the tarball is being built locally — paste the hash
-  printed by `scripts/pack-firmware.sh` before publishing a release.
+- Tarball sources must carry a real `sha256sums` entry. The firmware is not a
+  tarball source any more: its files are tracked in this repository, so they are
+  reviewed and packaged directly.
 - Never point a source at a branch or `HEAD`; updating a dependency means
   changing the pinned commit (and `pkgrel`) in a reviewed commit.
 
@@ -218,7 +218,7 @@ The workflow enforces the same idea from its side:
 - the tag commit must be the current tip of `main` (an old commit under a
   fresh tag is rejected);
 - a tag older than the latest `repo-*` release is rejected as a downgrade;
-- publishing is manual, after the firmware asset is attached.
+- publishing is manual, so a draft can be reviewed before it becomes `latest`.
 
 One residual limitation: even with immutable releases, someone with write
 access can mark an old release as "latest" without changing its assets. Keep
@@ -234,11 +234,11 @@ container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. The
 image itself is pinned to a manifest-list digest, so a repointed
 `menci/archlinuxarm:base-devel` tag cannot change what runs next to the signing
 key. It creates an unprivileged `builder` account (makepkg refuses to run as root),
-imports the signing key from the `GPG_PRIVATE_KEY` secret and builds everything
-except the firmware with `--sign-auto`. A separate `release` job — the only
+imports the signing key from the `GPG_PRIVATE_KEY` secret and builds every
+package with `--sign-auto`, firmware included. A separate `release` job — the only
 one with `contents: write` — creates a **draft** release on a `repo-*` tag with
-the packages, database and their `.sig` files. Attach the firmware and publish
-the draft by hand (see above). The image ships without a pacman keyring, so the
+the packages, database and their `.sig` files. Publish the draft by hand (see
+above). The image ships without a pacman keyring, so the
 first step initializes it (`pacman-key --init`, `--populate archlinuxarm`)
 before installing anything. pacman 7's Landlock sandbox is unavailable inside
 the Actions container, so the workflow disables `DisableSandboxFilesystem` and
@@ -249,8 +249,8 @@ the workflow holds a signing secret. All third-party actions are pinned to full
 commit SHAs (with the release tag in a comment), so a mutable tag cannot change
 what runs alongside the secret.
 
-Firmware is not built in CI: it needs the phone's own partitions. Upload
-`marble-firmware-<ver>.tar.zst` to the draft release and publish it manually.
+Firmware is built in CI too: the blobs are ordinary files in the checkout, so
+CI needs no phone partitions and no download.
 
 ## Updating a package
 

@@ -2,17 +2,17 @@
 #
 # Vendor firmware for the Xiaomi Marble (Poco F5 / Redmi Note 12 Turbo, SM7475).
 #
-# The blobs are NOT stored in git. They are shipped as a release asset built by
-# scripts/pack-firmware.sh from a live rootfs, because:
-#   - they are proprietary and do not belong in a source tree;
-#   - they are ~190 MB and change only when the phone firmware changes.
+# The blobs live in files/usr in this repository, with the exact tree that must
+# land in /. They are taken from the phone's own partitions. Keeping them here
+# means CI packages them like any other file: no release asset, no tarball, no
+# manual step.
 #
-# Build (release):
-#   scripts/pack-firmware.sh /mnt/arch      # writes marble-firmware-<ver>.tar.zst
-#   sha256sum marble-firmware-<ver>.tar.zst  # put the hash into sha256sums
-#   makepkg -s
-# Build (local, tarball next to this PKGBUILD):
-#   makepkg --skipchecksums
+# This package is marble's own firmware set: every blob this board needs, taken
+# from its stock partitions, ath11k/WCN6855 included. The files are the real
+# blobs, not symlinks: the generic hw2.0 firmware makes ath11k crash on this
+# board (MHI_CB_EE_RDDM), see the Wi-Fi notes.
+#
+# The set is self-contained: it does not rely on any other firmware package.
 #
 # Deliberately NOT shipped: wlan_mac.bin. The MAC is per-device and is written
 # by marble-firstboot from /etc/marble/device.conf (marble-config).
@@ -28,13 +28,9 @@ options=('!strip' '!emptydirs')
 provides=('xiaomi-marble-firmware-hexagonfs')
 conflicts=('firmware-xiaomi-marble' 'firmware-xiaomi-marble-hexagonfs')
 
-# Payload built by scripts/pack-firmware.sh, attached to a GitHub release.
-source=("marble-firmware-${pkgver}.tar.zst")
-sha256sums=('SKIP')
-
 package() {
-    # The tarball root is usr/ with the exact tree that must land in /.
-    cp -a "${srcdir}/usr" "${pkgdir}/"
+    # files/usr mirrors /: copy it as is, then drop what is per-device.
+    cp -a "${startdir}/files/usr" "${pkgdir}/"
 
     # Per-device, written by marble-firstboot.
     rm -f "${pkgdir}/usr/lib/firmware/ath11k/WCN6855/hw2.1/wlan_mac.bin"
