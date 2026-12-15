@@ -219,8 +219,10 @@ is not acceptable, point `Server` at a specific `repo-YYYYMMDD` tag instead of
 
 `.github/workflows/build.yml` runs on `ubuntu-24.04-arm` (the free arm64
 runner available for public repositories) **inside an Arch Linux ARM
-container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. It
-creates an unprivileged `builder` account (makepkg refuses to run as root),
+container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. The
+image itself is pinned to a manifest-list digest, so a repointed
+`menci/archlinuxarm:base-devel` tag cannot change what runs next to the signing
+key. It creates an unprivileged `builder` account (makepkg refuses to run as root),
 imports the signing key from the `GPG_PRIVATE_KEY` secret and builds everything
 except the firmware with `--sign-auto`. A separate `release` job — the only
 one with `contents: write` — creates a **draft** release on a `repo-*` tag with

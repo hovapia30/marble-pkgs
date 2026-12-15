@@ -20,8 +20,12 @@ jobs:
     # an Arch Linux ARM container: the runner's Ubuntu userland has no pacman
     # and no makepkg. The image ships with base-devel but no pacman keyring.
     runs-on: ubuntu-24.04-arm
+    # Pinned to the manifest-list digest, not a mutable tag: this job imports
+    # the signing key, so changing the base image must be a reviewed commit.
+    # Digest published 2026-12-15. Update it deliberately:
+    #   curl -s https://hub.docker.com/v2/repositories/menci/archlinuxarm/tags/base-devel
     container:
-      image: menci/archlinuxarm:base-devel
+      image: menci/archlinuxarm:base-devel@sha256:b916b71d520289db963406f833386ac45ce9a574564bced682ef24dd4e24d11c
     steps:
       # Third-party actions are pinned to full commit SHAs (release tag in the
       # comment) so a mutable tag cannot change what runs next to the signing
