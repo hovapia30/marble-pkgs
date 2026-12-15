@@ -98,7 +98,9 @@ runner available for public repositories) **inside an Arch Linux ARM
 container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. It
 creates an unprivileged `builder` account (makepkg refuses to run as root),
 builds everything except the firmware and attaches the results to a release on
-`repo-*` tags.
+`repo-*` tags. The image ships without a pacman keyring, so the first step
+initializes it (`pacman-key --init`, `--populate archlinuxarm`) before
+installing anything.
 
 Firmware is not built in CI: it needs the phone's own partitions. Upload
 `marble-firmware-<ver>.tar.zst` to the release by hand.

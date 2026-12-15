@@ -10,10 +10,10 @@ jobs:
   build:
     # Native arm64 runner for public repositories. The job itself runs inside
     # an Arch Linux ARM container: the runner's Ubuntu userland has no pacman
-    # and no makepkg.
+    # and no makepkg. The image ships with base-devel but no pacman keyring.
     runs-on: ubuntu-24.04-arm
     container:
-      image: menci/archlinuxarm:latest
+      image: menci/archlinuxarm:base-devel
     permissions:
       contents: write
     steps:
@@ -21,7 +21,9 @@ jobs:
 
       - name: Toolchain and unprivileged builder
         run: |
-          pacman -Syu --noconfirm --needed base-devel git sudo
+          pacman-key --init
+          pacman-key --populate archlinuxarm
+          pacman -Syu --noconfirm --needed git sudo
           useradd -m builder
           echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
