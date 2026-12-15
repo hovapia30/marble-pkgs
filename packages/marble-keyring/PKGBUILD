@@ -1,0 +1,26 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# Public signing key of the marble-pkgs repository. Installing this package
+# imports the key into the pacman keyring and locally signs it, so that
+# `SigLevel = Required DatabaseOptional` works for [marble].
+#
+# Before the keyring package itself can be installed from a signed repository
+# the key has to be trusted once by hand:
+#   pacman-key --add /path/to/marble-pkgs.gpg
+#   pacman-key --lsign-key 77B6AA8E2763477B2C2A072D7F5B8811F8159A7C
+
+pkgname=marble-keyring
+pkgver=2026.12.15
+pkgrel=1
+pkgdesc="Pacman signing key for the marble-pkgs repository"
+arch=('any')
+url="https://github.com/hovapia30/marble-pkgs"
+license=('MIT')
+depends=('pacman')
+install=marble-keyring.install
+source=()
+
+package() {
+    install -Dm644 "${startdir}/files/usr/share/pacman/keyrings/marble-pkgs.gpg" \
+        "${pkgdir}/usr/share/pacman/keyrings/marble-pkgs.gpg"
+}

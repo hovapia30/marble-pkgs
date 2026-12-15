@@ -28,12 +28,29 @@ jobs:
           echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
 
+      - name: Import signing key
+        # Repository secret GPG_PRIVATE_KEY: ASCII-armored secret key of
+        # `marble-pkgs signing key` (no passphrase). It is imported into the
+        # builder's keyring for this job only and never printed.
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "::error::GPG_PRIVATE_KEY secret is not set in the repository settings"
+            exit 1
+          fi
+          install -d -o builder -g builder -m 700 /home/builder/.gnupg
+          printf '%s\n' "$GPG_PRIVATE_KEY" | sudo -u builder -H gpg --batch --import
+          sudo -u builder -H gpg --list-secret-keys --keyid-format long
+
       - name: Build repository
         # makepkg refuses to run as root, hence the builder account.
+        # --sign-auto signs every package and the database with the key
+        # imported above (repo-add -s -k).
         # Firmware needs the phone's own partitions and is never built here:
         # upload marble-firmware-<ver>.tar.zst to the release by hand.
         run: |
-          sudo -u builder ./scripts/make-repo.sh repo \
+          sudo -u builder -H ./scripts/make-repo.sh repo --sign-auto \
               --skip xiaomi-marble-firmware --no-firmware
 
       - name: Upload artefacts
@@ -48,7 +65,12 @@ jobs:
         with:
           files: |
             repo/marble.db
+            repo/marble.db.sig
             repo/marble.db.tar.gz
+            repo/marble.db.tar.gz.sig
             repo/marble.files
+            repo/marble.files.sig
             repo/marble.files.tar.gz
+            repo/marble.files.tar.gz.sig
             repo/*.pkg.tar.zst
+            repo/*.pkg.tar.zst.sig

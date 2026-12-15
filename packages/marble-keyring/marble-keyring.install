@@ -1,0 +1,15 @@
+post_install() {
+    local key=/usr/share/pacman/keyrings/marble-pkgs.gpg
+    local fpr
+    fpr=$(gpg --show-keys --with-colons "$key" 2>/dev/null |
+        awk -F: '/^fpr/{print $10; exit}')
+    if [ -n "$fpr" ]; then
+        pacman-key --add "$key" >/dev/null
+        pacman-key --lsign-key "$fpr" >/dev/null
+        echo "marble-pkgs signing key trusted: $fpr"
+    fi
+}
+
+post_upgrade() {
+    post_install
+}

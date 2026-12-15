@@ -39,6 +39,8 @@ Useful options:
 | `--no-firmware` | do not build the firmware tarball |
 | `--skip NAME` | skip a package directory (repeatable) |
 | `--with NAME` | build a package marked `_optin=1`; none ship here, the flag exists for packages that replace a core component |
+| `--sign KEYID` | sign every package (`.sig`) and the database (`repo-add -s -k`) |
+| `--sign-auto` | same, using the first secret key in the current GPG keyring |
 
 The script ends with a per-package summary. Anything not listed as `ok` is
 missing from the repository and `pacman -S marble-setup` will fail on it — by
@@ -48,35 +50,89 @@ hash printed by `pack-firmware.sh`.
 
 ## Installing on the phone
 
-The repository is a normal pacman repository served over HTTPS; nothing in
-pacman needs to be patched. Add it once, either by hand:
+The repository is a pacman repository signed with the `marble-pkgs signing
+key` (fingerprint
+`77B6AA8E2763477B2C2A072D7F5B8811F8159A7C`), served over HTTPS. Trust the key
+once, then add the repository:
+
+```bash
+# 1. import and locally sign the repository key (one time)
+sudo pacman-key --add marble-pkgs.gpg
+sudo pacman-key --lsign-key 77B6AA8E2763477B2C2A072D7F5B8811F8159A7C
+```
+
+`marble-pkgs.gpg` is the public key shipped in
+`packages/marble-keyring/files/usr/share/pacman/keyrings/marble-pkgs.gpg`; for
+example:
+
+```bash
+curl -fsSLo marble-pkgs.gpg \
+  https://raw.githubusercontent.com/hovapia30/marble-pkgs/main/packages/marble-keyring/files/usr/share/pacman/keyrings/marble-pkgs.gpg
+```
 
 ```ini
 # /etc/pacman.conf — append at the end
 [marble]
 Server = https://github.com/hovapia30/marble-pkgs/releases/latest/download
-SigLevel = Optional TrustAll
+SigLevel = Required DatabaseOptional
 ```
 
-…or let `scripts/make-repo.sh --register` do it when the built repository is
-local (`Server = file:///var/cache/marble-repo`). Then:
+Then:
 
 ```bash
 pacman -Sy
 pacman -S --needed marble-setup
-marble-doctor
 ```
 
-`SigLevel = Optional TrustAll` is acceptable for a single device. For a signed
-repository use `repo-add -s -k <gpg-key>` plus `SigLevel = Required
-DatabaseOptional` and a `marble-keyring` package.
+The `marble-keyring` package does the `pacman-key --add`/`--lsign-key` step by
+itself on install/upgrade, so on additional machines it is enough to trust the
+key once as shown above and then let the package maintain it.
+
+`SigLevel = Optional TrustAll` is only for local unsigned test repositories
+built without `--sign`; `make-repo.sh --register` picks it automatically when
+no signing key is given.
+
+## Signing
+
+The repository key is an Ed25519 signing key without a passphrase; the secret
+part lives only in the GitHub Actions secret `GPG_PRIVATE_KEY` (ASCII-armored
+secret key). To create a replacement key:
+
+```bash
+cat > keyparams <<'KEY'
+%no-protection
+Key-Type: eddsa
+Key-Curve: ed25519
+Key-Usage: sign
+Name-Real: marble-pkgs signing key
+Name-Email: hovapia30@users.noreply.github.com
+Expire-Date: 2y
+%commit
+KEY
+gpg --batch --generate-key keyparams
+fpr=$(gpg --list-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+gpg --armor --export "$fpr" \
+    > packages/marble-keyring/files/usr/share/pacman/keyrings/marble-pkgs.gpg
+gpg --batch --pinentry-mode loopback --passphrase '' --armor \
+    --export-secret-keys "$fpr" > marble-signing.asc   # add to GPG_PRIVATE_KEY
+```
+
+Update the fingerprint in this file, `packages/marble-keyring/PKGBUILD` and
+`marble-keyring.install`, then trust the new key on the phone.
+
+Locally, with the secret key imported into your GPG keyring, sign a release
+build with `scripts/make-repo.sh repo --sign "$fpr"`. In CI the key is imported
+from the secret and `--sign-auto` uses it.
 
 ## Publishing a release
 
 ```bash
 gh release create repo-$(date +%Y%m%d) \
-    repo/marble.db repo/marble.db.tar.gz repo/marble.files* \
-    repo/*.pkg.tar.zst \
+    repo/marble.db repo/marble.db.sig \
+    repo/marble.db.tar.gz repo/marble.db.tar.gz.sig \
+    repo/marble.files repo/marble.files.sig \
+    repo/marble.files.tar.gz repo/marble.files.tar.gz.sig \
+    repo/*.pkg.tar.zst repo/*.pkg.tar.zst.sig \
     --title "marble-pkgs $(date +%Y-%m-%d)"
 ```
 
@@ -97,10 +153,11 @@ GitHub limits worth knowing:
 runner available for public repositories) **inside an Arch Linux ARM
 container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. It
 creates an unprivileged `builder` account (makepkg refuses to run as root),
-builds everything except the firmware and attaches the results to a release on
-`repo-*` tags. The image ships without a pacman keyring, so the first step
-initializes it (`pacman-key --init`, `--populate archlinuxarm`) before
-installing anything.
+imports the signing key from the `GPG_PRIVATE_KEY` secret, builds everything
+except the firmware with `--sign-auto` and attaches the packages, database and
+their `.sig` files to a release on `repo-*` tags. The image ships without a
+pacman keyring, so the first step initializes it (`pacman-key --init`,
+`--populate archlinuxarm`) before installing anything.
 
 Firmware is not built in CI: it needs the phone's own partitions. Upload
 `marble-firmware-<ver>.tar.zst` to the release by hand.

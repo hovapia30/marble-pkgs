@@ -11,6 +11,8 @@
 #   --no-firmware     do not build the firmware tarball even if it is missing
 #   --skip NAME       skip a package by directory name (repeatable)
 #   --with NAME       also build a package marked _optin=1 (repeatable)
+#   --sign KEYID      sign every package (.sig) and the database (repo-add -s -k)
+#   --sign-auto       same, using the first secret key in the current keyring
 #
 # Firmware: xiaomi-marble-firmware needs marble-firmware-<ver>.tar.zst next to
 # its PKGBUILD. If it is missing, this script builds it with
@@ -30,6 +32,7 @@ ROOTFS=/
 NO_FIRMWARE=0
 SKIP=()
 WITH=()
+SIGN_KEY=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -39,7 +42,17 @@ while [ $# -gt 0 ]; do
         --no-firmware) NO_FIRMWARE=1; shift ;;
         --skip) SKIP+=("$2"); shift 2 ;;
         --with) WITH+=("$2"); shift 2 ;;
-        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        --sign) SIGN_KEY=$2; shift 2 ;;
+        --sign=*) SIGN_KEY=${1#*=}; shift ;;
+        --sign-auto)
+            SIGN_KEY=$(gpg --batch --list-secret-keys --with-colons 2>/dev/null |
+                awk -F: '/^fpr/{print $10; exit}')
+            if [ -z "$SIGN_KEY" ]; then
+                echo "--sign-auto: no secret GPG key in the keyring" >&2
+                exit 1
+            fi
+            shift ;;
+        -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
         -*) echo "unknown option: $1" >&2; exit 2 ;;
         *) OUT=$1; shift ;;
     esac
@@ -95,6 +108,10 @@ for pkgbuild in "$here"/packages/*/PKGBUILD; do
          makepkg -s --noconfirm --needed
          for f in *.pkg.tar.*; do
              mv -f "$f" "$OUT/"
+             if [ -n "$SIGN_KEY" ]; then
+                 gpg --batch --yes --detach-sign --local-user "$SIGN_KEY" \
+                     "$OUT/$f"
+             fi
          done
        ); then
         :
@@ -142,7 +159,12 @@ fi
 
 # --- repo-add ---------------------------------------------------------------
 printf '\n== repo-add %s\n' "$OUT"
-( cd "$OUT" && repo-add -n -R marble.db.tar.gz ./*.pkg.tar.* )
+if [ -n "$SIGN_KEY" ]; then
+    printf '   signing with %s\n' "$SIGN_KEY"
+    ( cd "$OUT" && repo-add -s -k "$SIGN_KEY" -n -R marble.db.tar.gz ./*.pkg.tar.* )
+else
+    ( cd "$OUT" && repo-add -n -R marble.db.tar.gz ./*.pkg.tar.* )
+fi
 
 # --- optional pacman registration ------------------------------------------
 if [ "$REGISTER" = 1 ]; then
@@ -152,10 +174,12 @@ if [ "$REGISTER" = 1 ]; then
         printf '\n== [marble] already present in %s\n' "$conf"
     else
         printf '\n== adding [marble] to %s (Server = file://%s)\n' "$conf" "$OUT"
+        siglevel="Optional TrustAll"
+        [ -n "$SIGN_KEY" ] && siglevel="Required DatabaseOptional"
         cat >> "$conf" <<EOF
 
 [marble]
-SigLevel = Optional TrustAll
+SigLevel = $siglevel
 Server = file://$OUT
 EOF
     fi
@@ -167,11 +191,11 @@ cat <<EOF
 Repository written to $OUT
 Serve it:
   file://$OUT
-  or upload marble.db*, *.pkg.tar.zst to a GitHub release and use
+  or upload marble.db*, *.pkg.tar.zst (+ .sig when signed) to a GitHub release and use
   Server = https://github.com/hovapia30/marble-pkgs/releases/latest/download
 
 pacman.conf entry (make-repo.sh --register does this for you):
   [marble]
-  SigLevel = Optional TrustAll
+  SigLevel = Required DatabaseOptional
   Server = file://$OUT
 EOF
