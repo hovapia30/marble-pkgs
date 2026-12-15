@@ -36,6 +36,18 @@ jobs:
 
       - name: Toolchain and unprivileged builder
         run: |
+          # pacman 7 enables a Landlock sandbox by default. GitHub's container
+          # does not permit it ("Operation not permitted"), so disable both
+          # sandbox layers before the first database sync.
+          sed -i \
+              -e 's/^#DisableSandboxFilesystem/DisableSandboxFilesystem/' \
+              -e 's/^#DisableSandboxSyscalls/DisableSandboxSyscalls/' \
+              /etc/pacman.conf
+          grep -qx 'DisableSandboxFilesystem' /etc/pacman.conf || \
+              echo 'DisableSandboxFilesystem' >> /etc/pacman.conf
+          grep -qx 'DisableSandboxSyscalls' /etc/pacman.conf || \
+              echo 'DisableSandboxSyscalls' >> /etc/pacman.conf
+
           pacman-key --init
           pacman-key --populate archlinuxarm
           pacman -Syu --noconfirm --needed git sudo

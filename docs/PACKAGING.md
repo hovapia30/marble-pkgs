@@ -229,7 +229,9 @@ one with `contents: write` — creates a **draft** release on a `repo-*` tag wit
 the packages, database and their `.sig` files. Attach the firmware and publish
 the draft by hand (see above). The image ships without a pacman keyring, so the
 first step initializes it (`pacman-key --init`, `--populate archlinuxarm`)
-before installing anything.
+before installing anything. pacman 7's Landlock sandbox is unavailable inside
+the Actions container, so the workflow disables `DisableSandboxFilesystem` and
+`DisableSandboxSyscalls` before the first database sync.
 
 PR triggers (`pull_request` / `pull_request_target`) are deliberately absent:
 the workflow holds a signing secret. All third-party actions are pinned to full
