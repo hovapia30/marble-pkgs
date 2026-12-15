@@ -1,14 +1,17 @@
 name: build
 
 # PRs are deliberately disabled: no pull_request / pull_request_target
-# triggers exist. The job uses a signing secret and writes releases, so it
-# only runs on pushes to main, repo-* tags and manual dispatch by someone
-# with write access.
+# triggers exist. The job uses a signing secret, so it only runs on pushes
+# to main, repo-* tags and manual dispatch by someone with write access.
 on:
   push:
     branches: [main]
     tags: ['repo-*']
   workflow_dispatch:
+
+# Least privilege by default; only the release job below may write.
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -19,10 +22,13 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container:
       image: menci/archlinuxarm:base-devel
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
+      # Third-party actions are pinned to full commit SHAs (release tag in the
+      # comment) so a mutable tag cannot change what runs next to the signing
+      # secret.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Toolchain and unprivileged builder
         run: |
@@ -59,14 +65,26 @@ jobs:
               --skip xiaomi-marble-firmware --no-firmware
 
       - name: Upload artefacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: marble-repo
           path: repo/
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/repo-')
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    steps:
+      - name: Download artefacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: marble-repo
+          path: repo
+
       - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/repo-')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: |
             repo/marble.db

@@ -153,11 +153,17 @@ GitHub limits worth knowing:
 runner available for public repositories) **inside an Arch Linux ARM
 container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. It
 creates an unprivileged `builder` account (makepkg refuses to run as root),
-imports the signing key from the `GPG_PRIVATE_KEY` secret, builds everything
-except the firmware with `--sign-auto` and attaches the packages, database and
-their `.sig` files to a release on `repo-*` tags. The image ships without a
-pacman keyring, so the first step initializes it (`pacman-key --init`,
+imports the signing key from the `GPG_PRIVATE_KEY` secret and builds everything
+except the firmware with `--sign-auto`. A separate `release` job — the only
+one with `contents: write` — attaches the packages, database and their `.sig`
+files to a release on `repo-*` tags. The image ships without a pacman keyring,
+so the first step initializes it (`pacman-key --init`,
 `--populate archlinuxarm`) before installing anything.
+
+PR triggers (`pull_request` / `pull_request_target`) are deliberately absent:
+the workflow holds a signing secret. All third-party actions are pinned to full
+commit SHAs (with the release tag in a comment), so a mutable tag cannot change
+what runs alongside the secret.
 
 Firmware is not built in CI: it needs the phone's own partitions. Upload
 `marble-firmware-<ver>.tar.zst` to the release by hand.
