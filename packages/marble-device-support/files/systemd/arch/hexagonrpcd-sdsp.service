@@ -1,0 +1,38 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# hexagonrpcd is built from upstream (marble-qcom-tools), but upstream ships no
+# systemd units at any released tag (they exist only in an unmerged commit), so
+# they live here: they are device policy (which FastRPC device, which firmware
+# tree, which account) rather than an upstream default.
+#
+# The account and the device permissions follow the postmarketOS/Alpine
+# packaging of hexagonrpcd: a `fastrpc` system user (sysusers.d), owned by
+# udev/10-fastrpc.rules, everything under that account instead of root.
+
+[Unit]
+Description=Hexagonrpcd SDSP Daemon to support Qualcomm Hexagon SDSP virtual filesystem
+Requires=dev-fastrpc\x2dsdsp.device
+After=dev-fastrpc\x2dsdsp.device
+Before=iio-sensor-proxy.service
+
+[Service]
+User=fastrpc
+Group=fastrpc
+ExecStart=/usr/bin/hexagonrpcd -f /dev/fastrpc-sdsp -d sdsp -s -R /usr/share/qcom/
+Restart=always
+RestartSec=3
+
+# Sandbox on top of the unprivileged account: the filesystem is read-only
+# apart from /var, no home access, no new privileges, no capabilities and only
+# local sockets.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/usr/share/qcom
+NoNewPrivileges=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

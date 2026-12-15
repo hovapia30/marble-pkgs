@@ -1,0 +1,3 @@
+# FastRPC device nodes belong to the fastrpc account, not to root: the
+# hexagonrpcd daemons run as that user (same rule as postmarketOS/Alpine).
+SUBSYSTEM=="misc", KERNEL=="fastrpc-*", OWNER="fastrpc", GROUP="fastrpc", MODE="600"

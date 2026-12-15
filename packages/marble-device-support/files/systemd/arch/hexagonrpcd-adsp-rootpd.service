@@ -1,0 +1,29 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# RootPD daemon for the ADSP. Not enabled by default: the sensors come from the
+# SDSP (hexagonrpcd-sdsp.service); this one only matters on SoCs without an
+# SDSP. Same account and sandbox as the SDSP unit.
+
+[Unit]
+Description=Hexagonrpcd ADSP RootPD Daemon to support Qualcomm Hexagon ADSP virtual filesystem for RootPD
+Requires=dev-fastrpc\x2dadsp.device
+After=dev-fastrpc\x2dadsp.device
+Before=iio-sensor-proxy.service
+
+[Service]
+User=fastrpc
+Group=fastrpc
+ExecStart=/usr/bin/hexagonrpcd -f /dev/fastrpc-adsp -d adsp -R /usr/share/qcom/
+Restart=always
+RestartSec=3
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+ReadOnlyPaths=/usr/share/qcom
+NoNewPrivileges=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

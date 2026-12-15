@@ -68,6 +68,13 @@ package() {
     install -Dm 644 environment/90-xiaomi-marble.conf "${pkgdir}/usr/lib/environment.d/90-xiaomi-marble.conf"
     install -Dm 644 systemd/sleep.conf.d/30-marble.conf "${pkgdir}/usr/lib/systemd/sleep.conf.d/30-marble.conf"
 
+    # --- fastrpc service account -------------------------------------------
+    # Same layout as the postmarketOS/Alpine hexagonrpcd package: a system user
+    # with no shell, and a directory for it. udev/10-fastrpc.rules below hands
+    # the /dev/fastrpc-* nodes to that account.
+    install -Dm 644 sysusers/marble-fastrpc.conf "${pkgdir}/usr/lib/sysusers.d/marble-fastrpc.conf"
+    install -Dm 644 tmpfiles/marble-fastrpc.conf "${pkgdir}/usr/lib/tmpfiles.d/marble-fastrpc.conf"
+
     # --- ALSA UCM -----------------------------------------------------------
     install -Dm 644 alsa/ucm2/conf.d/sm8450/SM8475-Xiaomi-Marble.conf \
         "${pkgdir}/usr/share/alsa/ucm2/conf.d/sm8450/SM8475-Xiaomi-Marble.conf"
@@ -90,10 +97,10 @@ package() {
         "${pkgdir}/usr/lib/NetworkManager/dispatcher.d/90-marble-voice-profile"
 
     # --- udev ---------------------------------------------------------------
-    for r in 60-marble-storage.rules 61-marble-gpu.rules 72-marble-camera.rules \
-             73-marble-feedbackd.rules 79-marble-ssc-accel.rules \
-             80-marble-bluetooth.rules 81-libssc-xiaomi-marble.rules \
-             90-marble-internal-storage.rules; do
+    for r in 10-fastrpc.rules 60-marble-storage.rules 61-marble-gpu.rules \
+             72-marble-camera.rules 73-marble-feedbackd.rules \
+             79-marble-ssc-accel.rules 80-marble-bluetooth.rules \
+             81-libssc-xiaomi-marble.rules 90-marble-internal-storage.rules; do
         install -Dm 644 "udev/$r" "${pkgdir}/usr/lib/udev/rules.d/$r"
     done
     install -Dm 644 udev/hwdb.d/61-marble-touchscreen.hwdb \
@@ -106,16 +113,25 @@ package() {
     install -Dm 644 systemd/marble-camera@video43.service.d/10-sensor.conf \
         "${pkgdir}/usr/lib/systemd/system/marble-camera@video43.service.d/10-sensor.conf"
 
-    # Arch-correct drop-ins (systemd/arch/): rmtfs, tqftpserv, qrtr-ns,
-    # ModemManager, iio-sensor-proxy.
+    # Arch-correct units and drop-ins (systemd/arch/): the hexagonrpcd units
+    # (upstream ships none), rmtfs, tqftpserv, qrtr-ns, ModemManager,
+    # iio-sensor-proxy.
     install -d "${pkgdir}/usr/lib/systemd/system"
     ( cd systemd/arch && find . -type f -printf '%P\n' | while read -r f; do
         install -Dm 644 "$f" "${pkgdir}/usr/lib/systemd/system/$f"
     done )
 
+    # Drop-ins shared by the Arch and Debian branches. They were in the tree but
+    # never installed, so the registry override for hexagonrpcd never shipped.
+    ( cd systemd/drop-ins && find . -type f -printf '%P\n' | while read -r f; do
+        install -Dm 644 "$f" "${pkgdir}/usr/lib/systemd/system/$f"
+    done )
+
     # --- presets instead of hand-made .wants symlinks ----------------------
+    # 99-marble.preset, not 90-: presets are applied in lexical order and
+    # Arch's 99-default.preset would otherwise override every "disable" below.
     install -d "${pkgdir}/usr/lib/systemd/system-preset"
-    cat > "${pkgdir}/usr/lib/systemd/system-preset/90-marble.preset" <<'EOF'
+    cat > "${pkgdir}/usr/lib/systemd/system-preset/99-marble.preset" <<'EOF'
 enable marble-compositor-boost.service
 enable marble-hardware-tuning.service
 enable marble-input-latency.service
@@ -124,5 +140,13 @@ enable marble-save-dmesg.service
 enable marble-touchboost.service
 enable marble-usb-console.service
 enable marble-rescue-getty@ttyGS0.service
+# Qualcomm userspace: qrtr-ns first, then the services that want it.
+enable qrtr-ns.service
+enable rmtfs.service
+enable tqftpserv.service
+# Sensors come from the SDSP only.
+enable hexagonrpcd-sdsp.service
+disable hexagonrpcd-adsp-rootpd.service
+disable hexagonrpcd-adsp-sensorspd.service
 EOF
 }
