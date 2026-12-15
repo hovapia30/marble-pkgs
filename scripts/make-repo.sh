@@ -173,12 +173,15 @@ if [ "$count" -eq 0 ]; then
 fi
 
 # --- repo-add ---------------------------------------------------------------
+# Only the packages themselves: the .sig files produced above live in the same
+# directory, and repo-add rejects them ("is not a package file, skipping"),
+# which aborts the run on the first one.
 printf '\n== repo-add %s\n' "$OUT"
 if [ -n "$SIGN_KEY" ]; then
     printf '   signing with %s\n' "$SIGN_KEY"
-    ( cd "$OUT" && repo-add -s -k "$SIGN_KEY" -n -R marble.db.tar.gz ./*.pkg.tar.* )
+    ( cd "$OUT" && repo-add -s -k "$SIGN_KEY" -n -R marble.db.tar.gz ./*.pkg.tar.zst )
 else
-    ( cd "$OUT" && repo-add -n -R marble.db.tar.gz ./*.pkg.tar.* )
+    ( cd "$OUT" && repo-add -n -R marble.db.tar.gz ./*.pkg.tar.zst )
 fi
 
 # --- optional pacman registration ------------------------------------------
