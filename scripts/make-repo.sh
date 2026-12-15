@@ -58,6 +58,17 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# makepkg runs the build inside packages/<name>/, so the output directory must
+# be absolute: a relative "repo/" would resolve below the package directory.
+case "$OUT" in
+    /*) ;;
+    *) OUT="$PWD/$OUT" ;;
+esac
+
+# Packages marked _nodeps=1 ship no code (metapackages), so their dependencies
+# are not needed at build time; makepkg -d keeps it from installing them.
+NODEPS=0
+
 mkdir -p "$OUT"
 
 # Arch ARM's makepkg.conf defaults to .xz; keep one format everywhere.
@@ -105,7 +116,11 @@ for pkgbuild in "$here"/packages/*/PKGBUILD; do
     # failing makepkg and the failure is reported as success.
     if ( set -e
          cd "$dir"
-         makepkg -s --noconfirm --needed
+         if grep -q '^_nodeps=1' PKGBUILD; then
+             makepkg -d -s --noconfirm --needed
+         else
+             makepkg -s --noconfirm --needed
+         fi
          for f in *.pkg.tar.*; do
              mv -f "$f" "$OUT/"
              if [ -n "$SIGN_KEY" ]; then

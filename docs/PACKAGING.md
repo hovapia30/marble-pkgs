@@ -45,6 +45,17 @@ Useful options:
 The script ends with a per-package summary. Anything not listed as `ok` is
 missing from the repository and `pacman -S marble-setup` will fail on it — by
 design, so a partial build cannot look successful.
+
+Two details that matter when the build runs somewhere other than this phone:
+
+- The output directory is resolved to an absolute path before anything is
+  built. `makepkg` runs inside `packages/<name>/`, so a relative `repo/`
+  argument would otherwise be created under the package directory.
+- Packages marked `_nodeps=1` (today: `marble-setup`, a metapackage that ships
+  no code) are built with `makepkg -d`. Their dependencies — the firmware,
+  the rest of the `marble-*` set, `plasma-mobile` and friends — do not exist in
+  any pacman repository, and installing them is pointless for a package that
+  only carries `depends`.
 `xiaomi-marble-firmware` has `SKIP` in `sha256sums`; for a release, paste the
 hash printed by `pack-firmware.sh`.
 

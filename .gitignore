@@ -4,7 +4,10 @@ repo/
 *.pkg.tar.xz
 *.tar.zst
 pkg/
-src/
+# makepkg's own src/ directories. Anchored to the repository root on purpose:
+# an unanchored "src/" also swallowed the C sources of marble-device-support
+# (packages/marble-device-support/files/src), which then never reached CI.
+/src/
 *.db
 *.db.tar.gz
 *.files
