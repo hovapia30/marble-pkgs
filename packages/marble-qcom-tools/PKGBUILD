@@ -12,9 +12,15 @@
 #   pd-mapper        protection-domain mapper (not used: kernel qcom_pd_mapper)
 #   hexagonrpcd      FastRPC daemon (sdsp/adsp) + libhexagonrpc
 #
+# Sources are pinned to the release tags matching the binaries installed on
+# this phone, by full commit id rather than by tag name: a moved tag cannot
+# silently change what the signed package is built from.
+#
+# makepkg cannot checksum a git checkout, so sha256sums stays SKIP for VCS
+# sources; the commit id is the integrity anchor here. Tarball sources must
+# use a real sha256 instead.
+#
 # TODO before the first release build:
-#   - pin each _commit to the tag matching the binary that is installed today
-#     (`strings /usr/bin/qrtr-ns | grep -m1 -E '[0-9]+\.[0-9]+'`),
 #   - confirm each project's build system (meson vs make) against upstream,
 #   - drop pd-mapper from the package if qcom_pd_mapper stays the only mapper.
 
@@ -28,11 +34,11 @@ license=('BSD-3-Clause' 'MIT')
 depends=('glibc' 'libqrtr-glib' 'libqmi')
 makedepends=('meson' 'ninja' 'git' 'pkgconf')
 
-_qrtr_commit=HEAD
-_rmtfs_commit=HEAD
-_tqftpserv_commit=HEAD
-_pdmapper_commit=HEAD
-_hexagonrpc_commit=HEAD
+_qrtr_commit=b51ffaf22707b6000ecfb894c5b750f3bb7843b2       # v1.2
+_rmtfs_commit=14cb1ee69f556873dc271832b77163669e1d6459      # v1.2
+_tqftpserv_commit=b6bb92d40cfffe28621abcf7bfaa6d99beea46cb  # v1.2
+_pdmapper_commit=5ecd2fe926aca7abfe40724177f63b942cff3947  # v1.1
+_hexagonrpc_commit=b7eff23db1b11541d11175bd3f42bd4c85214baf # v0.3.2
 
 source=(
     "qrtr::git+https://github.com/linux-msm/qrtr#commit=${_qrtr_commit}"

@@ -77,23 +77,64 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Download artefacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: marble-repo
           path: repo
 
-      - name: Attach to release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        with:
-          files: |
-            repo/marble.db
-            repo/marble.db.sig
-            repo/marble.db.tar.gz
-            repo/marble.db.tar.gz.sig
-            repo/marble.files
-            repo/marble.files.sig
-            repo/marble.files.tar.gz
-            repo/marble.files.tar.gz.sig
-            repo/*.pkg.tar.zst
-            repo/*.pkg.tar.zst.sig
+      - name: Refuse a downgrade or a replaced release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+
+          # Tags look like repo-YYYYMMDD. A new tag older than the latest
+          # release is a rollback attempt, not a new build.
+          latest=$(gh release list --exclude-drafts --limit 100 \
+              --json tagName --jq '.[].tagName' | grep '^repo-' |
+              sort -V | tail -1 || true)
+          if [ -n "$latest" ]; then
+            newest=$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -1)
+            if [ "$newest" != "$tag" ]; then
+              echo "::error::$tag is older than the latest release $latest"
+              exit 1
+            fi
+          fi
+
+          # Never update an existing release. An attacker who force-moves an
+          # old tag must not be able to replace already published packages.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::release $tag already exists; refusing to replace it"
+            exit 1
+          fi
+
+      - name: Create draft release with assets
+        # Publishing is deliberately manual: the firmware tarball is built on
+        # the phone and has to be attached to the draft first. Publishing an
+        # immutable release without it would make the firmware impossible to
+        # add afterwards.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          tag="$GITHUB_REF_NAME"
+          files=(
+            repo/marble.db repo/marble.db.sig
+            repo/marble.db.tar.gz repo/marble.db.tar.gz.sig
+            repo/marble.files repo/marble.files.sig
+            repo/marble.files.tar.gz repo/marble.files.tar.gz.sig
+            repo/*.pkg.tar.zst repo/*.pkg.tar.zst.sig
+          )
+          gh release create "$tag" --verify-tag --draft \
+            --title "marble-pkgs $tag" \
+            --notes "Signed pacman repository for $tag. Add marble-firmware-*.tar.zst before publishing." \
+            "${files[@]}"
