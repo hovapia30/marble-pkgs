@@ -14,6 +14,15 @@
 #
 # The set is self-contained: it does not rely on any other firmware package.
 #
+# Two files are generic rather than marble-specific, and are shipped on purpose
+# because nothing else on a touch-only marble install provides them:
+#   * qca/wcnhpbtfw21.tlv  - btqca asks for it by name (qca/wcnhpbtfw%02x.tlv,
+#     WCN6855 => 21); without it the QCA patch download fails and BT stays down.
+#   * regulatory.db + regulatory.db.p7s - cfg80211 is built with
+#     CONFIG_CFG80211_REQUIRE_SIGNED_REGDB and loads them from /lib/firmware;
+#     wireless-regdb is not installed, so without them Wi-Fi falls back to the
+#     world regulatory domain.
+#
 # Deliberately NOT shipped: wlan_mac.bin. The MAC is per-device and is written
 # by marble-firstboot from /etc/marble/device.conf (marble-config).
 
