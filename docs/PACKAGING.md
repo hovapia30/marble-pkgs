@@ -91,17 +91,19 @@ GitHub limits worth knowing:
 - assets are not removed when a tag is re-uploaded, old versions are cleaned by
   hand.
 
-## GitHub Actions
+## Publishing without CI
 
-`.github/workflows/build.yml` runs on `ubuntu-24.04-arm` (the free arm64
-runner available for public repositories) **inside an Arch Linux ARM
-container** — the runner's Ubuntu userland has no `pacman` or `makepkg`. It
-creates an unprivileged `builder` account (makepkg refuses to run as root),
-builds everything except the firmware and attaches the results to a release on
-`repo-*` tags.
+Packages are built on the phone and uploaded to a release by hand, e.g.:
 
-Firmware is not built in CI: it needs the phone's own partitions. Upload
-`marble-firmware-<ver>.tar.zst` to the release by hand.
+```bash
+gh release create repo-$(date +%Y%m%d) \
+    repo/marble.db repo/marble.db.tar.gz repo/marble.files repo/marble.files.tar.gz \
+    repo/*.pkg.tar.zst marble-firmware-*.tar.zst
+```
+
+The `[marble]` section in `pacman.conf` points at
+`releases/latest/download`, so a new release is picked up by `pacman -Sy`
+without touching the config.
 
 ## Updating a package
 
