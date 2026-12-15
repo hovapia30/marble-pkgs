@@ -138,6 +138,7 @@ enable marble-input-latency.service
 enable marble-panel-on.service
 enable marble-save-dmesg.service
 enable marble-touchboost.service
+enable marble-ssc-registry.service
 enable marble-usb-console.service
 enable marble-rescue-getty@ttyGS0.service
 # Qualcomm userspace: qrtr-ns first, then the services that want it.

@@ -148,12 +148,78 @@ ims_enable() {
 	exit 1
 }
 
+# The SSC registry is per-device factory calibration, so it is never shipped in
+# a package: it is read from the real persist partition. hexagonrpcd serves
+# <prefix>/sensors/registry/, and the persist files are owned by the Android
+# system uid, so stage a copy under our own account and bind it there.
+ssc_registry() {
+	set -eu
+	# Own mount point: mac_restore() mounts persist too, and the two oneshots
+	# have no ordering between them.
+	PERSIST_MNT=/run/marble-ssc-persist
+	STAGE=/run/marble-ssc-registry
+	DEST=/usr/share/qcom/sensors/registry
+	src=
+	mounted=no
+
+	# Already staged (hexagonrpcd restart): keep it, it holds the DSP's files.
+	if mountpoint -q "$DEST"; then
+		return 0
+	fi
+
+	if [ -d /persist/sensors/registry ]; then
+		src=/persist/sensors/registry
+	else
+		mkdir -p "$PERSIST_MNT"
+		if ! mountpoint -q "$PERSIST_MNT"; then
+			# PARTLABEL may not be in udev yet this early; retry while UFS probes.
+			persist_dev=$(findfs PARTLABEL=persist 2>/dev/null || true)
+			i=0
+			while [ -z "$persist_dev" ] && [ $i -lt 20 ]; do
+				sleep 0.5
+				persist_dev=$(findfs PARTLABEL=persist 2>/dev/null || true)
+				i=$((i + 1))
+			done
+			if [ -z "$persist_dev" ]; then
+				echo "persist partition never appeared; sensor registry is empty" >&2
+				return 0
+			fi
+			mount -o ro,nosuid,nodev "$persist_dev" "$PERSIST_MNT"
+			mounted=yes
+		fi
+		src="$PERSIST_MNT/sensors/registry"
+	fi
+
+	if [ ! -d "$src/registry" ]; then
+		echo "no sensor registry under persist; leaving $DEST empty" >&2
+		return 0
+	fi
+
+	# Copy into RAM: persist is root-owned and 0600, unreadable to fastrpc. The
+	# stage belongs to fastrpc and is what hexagonrpcd serves read-only.
+	rm -rf "$STAGE"
+	mkdir -p "$STAGE"
+	cp -a "$src/registry/." "$STAGE/"
+	if [ -f "$src/sns_reg_version" ]; then
+		cp -a "$src/sns_reg_version" "$STAGE/"
+	fi
+	chown -R fastrpc:fastrpc "$STAGE"
+	mkdir -p "$DEST"
+	mount --bind "$STAGE" "$DEST"
+
+	if [ "$mounted" = yes ]; then
+		umount "$PERSIST_MNT" 2>/dev/null || true
+		rmdir "$PERSIST_MNT" 2>/dev/null || true
+	fi
+}
+
 case ${1:-} in
 	mac-restore) mac_restore ;;
 	bt-addr) bt_addr "${2:-}" ;;
 	ims-enable) ims_enable ;;
+	ssc-registry) ssc_registry ;;
 	*)
-		echo "usage: $0 {mac-restore|bt-addr|ims-enable}" >&2
+		echo "usage: $0 {mac-restore|bt-addr|ims-enable|ssc-registry}" >&2
 		exit 2
 		;;
 esac

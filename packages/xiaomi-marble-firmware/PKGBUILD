@@ -25,11 +25,17 @@
 #
 # Deliberately NOT shipped: wlan_mac.bin. The MAC is per-device and is written
 # by marble-firstboot from /etc/marble/device.conf (marble-config).
+#
+# Also deliberately NOT shipped: the SSC sensor registry and the factory sensor
+# calibration (the sm8475/Xiaomi/marble tree). They are per-device data on the
+# persist partition, not distro files; marble-device-support stages them from
+# persist before hexagonrpcd starts. Only the shared defaults are packaged
+# here: sensors/config/, sensors/sns_reg.conf and socinfo/.
 
 pkgname=xiaomi-marble-firmware
 pkgver=1.0
 pkgrel=1
-pkgdesc="Vendor firmware for Xiaomi Marble (SM7475): SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, hexagonfs sensor registry"
+pkgdesc="Vendor firmware for Xiaomi Marble (SM7475): SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, sensor config defaults"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
 license=('custom:proprietary')

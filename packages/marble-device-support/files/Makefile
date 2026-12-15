@@ -105,6 +105,7 @@ endif
 	install -m 644 systemd/marble-touchboost.service $(DESTDIR)$(PREFIX)/lib/systemd/system/
 	install -m 644 systemd/marble-panel-on.service $(DESTDIR)$(PREFIX)/lib/systemd/system/
 	install -m 644 systemd/marble-compositor-boost.service $(DESTDIR)$(PREFIX)/lib/systemd/system/
+	install -m 644 systemd/marble-ssc-registry.service $(DESTDIR)$(PREFIX)/lib/systemd/system/
 ifeq ($(WITH_IMS),1)
 	install -m 644 systemd/marble-ims-enable.service $(DESTDIR)$(PREFIX)/lib/systemd/system/
 endif

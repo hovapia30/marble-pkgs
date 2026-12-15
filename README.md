@@ -12,7 +12,7 @@ DTB and the ESP boot entry are deliberately **out of scope** — see
 
 | Package | Role |
 |---|---|
-| `xiaomi-marble-firmware` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, hexagonfs sensor registry. The blobs are plain files in the package directory, so CI packages them and the package installs from `[marble]` like the rest. |
+| `xiaomi-marble-firmware` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, shared sensor config defaults. The blobs are plain files in the package directory, so CI packages them and the package installs from `[marble]` like the rest. |
 | `marble-device-support` | udev rules, systemd units and drop-ins, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment, tuning helpers (`marble-touchboost`, `marble-input-latency`, …). |
 | `marble-config` | Host-specific `/etc`: SDDM (autologin written per boot), NetworkManager (MAC policy, Life APN), journald, logind, `/etc/marble/device.conf`. All files are in `backup=()`. |
 | `marble-qcom-tools` | `qrtr-ns`, `rmtfs`, `tqftpserv`, `hexagonrpcd`, `pd-mapper` from linux-msm. |
@@ -29,6 +29,7 @@ Per-device or secret data must not live in a public repository:
 |---|---|
 | WLAN MAC | empty in `/etc/marble/device.conf`; `marble-firstboot` writes it to `wlan_mac.bin` and to the `.link`. Ships with the placeholder `02:00:00:00:00:01` |
 | Modem EFS (`modem_fs*`) | `/var/lib/rmtfs`, seeded from the phone's own partitions (contains IMEI) |
+| SSC sensor registry and factory sensor calibration | per-device, on the `persist` partition; `marble-ssc-registry.service` stages it under `fastrpc` and bind-mounts it over `/usr/share/qcom/sensors/registry` before `hexagonrpcd` starts |
 | SSH host keys, `machine-id` | generated on the device |
 | Desktop account | created by you; packages only read it. `MARBLE_USER` in `/etc/marble/device.conf` selects it, otherwise the first human account (uid 1000-59999) is used |
 | Wi-Fi PSK | never shipped, set from the UI |
