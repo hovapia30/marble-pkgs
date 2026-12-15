@@ -54,17 +54,30 @@ sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
 build() {
     cd "${srcdir}"
 
-    for p in qrtr tqftpserv hexagonrpc; do
+    # qrtr comes first: tqftpserv links against libqrtr and there is no qrtr
+    # package in Arch ARM, so the library has to come from this checkout.
+    # qrtr-ns and its unit are 'auto' upstream, which resolves to "no"; both
+    # are required on the phone, so enable them explicitly.
+    meson setup build-qrtr qrtr --prefix=/usr --buildtype=release \
+        -Dqrtr-ns=enabled -Dsystemd-service=enabled
+    meson compile -C build-qrtr
+
+    local stage="${srcdir}/stage-qrtr"
+    DESTDIR="$stage" meson install -C build-qrtr --no-rebuild
+    # The staged .pc claims prefix=/usr; repoint it at the staging tree so
+    # pkg-config hands meson real -I/-L paths. Upstream names it qrtr.pc.
+    local pc
+    for pc in "${stage}"/usr/lib/pkgconfig/*.pc; do
+        sed -i "s|^prefix=.*|prefix=${stage}/usr|" "$pc"
+    done
+    export PKG_CONFIG_PATH="${stage}/usr/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+
+    for p in tqftpserv hexagonrpc; do
         meson setup "build-$p" "$p" --prefix=/usr --buildtype=release
         meson compile -C "build-$p"
     done
 
-    # rmtfs links against libqrtr, which only exists in the qrtr checkout:
-    # stage that install tree and point rmtfs at it. The same library ends up
-    # in the package, so the runtime dependency is satisfied.
-    local stage="${srcdir}/stage-qrtr"
-    DESTDIR="$stage" meson install -C build-qrtr --no-rebuild
-
+    # rmtfs is a plain Makefile project and links against the same libqrtr.
     cd "${srcdir}/rmtfs"
     # qmi_rmtfs.c is shipped pre-generated. Keep it newer than the .qmi source
     # so make does not try to run qmic, which is not packaged.
