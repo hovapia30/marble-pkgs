@@ -1,5 +1,9 @@
 name: build
 
+# PRs are deliberately disabled: no pull_request / pull_request_target
+# triggers exist. The job uses a signing secret and writes releases, so it
+# only runs on pushes to main, repo-* tags and manual dispatch by someone
+# with write access.
 on:
   push:
     branches: [main]
@@ -8,6 +12,7 @@ on:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
     # Native arm64 runner for public repositories. The job itself runs inside
     # an Arch Linux ARM container: the runner's Ubuntu userland has no pacman
     # and no makepkg. The image ships with base-devel but no pacman keyring.
