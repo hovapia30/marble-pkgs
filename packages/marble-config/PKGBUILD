@@ -1,4 +1,4 @@
-# Maintainer: YOURNAME <you@example.com>
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # Static /etc policy for the Marble install. Kept apart from
 # marble-device-support on purpose: this is "how this phone is configured",
@@ -22,7 +22,7 @@ pkgver=2026.12.15
 pkgrel=1
 pkgdesc="Host-specific /etc policy for Xiaomi Marble: SDDM, NetworkManager, journald, logind, MAC"
 arch=('any')
-url="https://github.com/YOURNAME/marble-pkgs"
+url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
 depends=('sddm' 'networkmanager' 'systemd')
 source=()

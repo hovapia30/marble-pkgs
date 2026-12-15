@@ -1,4 +1,4 @@
-# Maintainer: YOURNAME <you@example.com>
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # Userspace daemons of the Qualcomm stack that the modem and the sensor core
 # need. Until now these were `make install`ed by hand and owned by nobody.
@@ -23,7 +23,7 @@ pkgver=2026.12.15
 pkgrel=1
 pkgdesc="QRTR/rmtfs/tqftpserv/hexagonrpcd userspace for Xiaomi Marble"
 arch=('aarch64')
-url="https://github.com/YOURNAME/marble-pkgs"
+url="https://github.com/hovapia30/marble-pkgs"
 license=('BSD-3-Clause' 'MIT')
 depends=('glibc' 'libqrtr-glib' 'libqmi')
 makedepends=('meson' 'ninja' 'git' 'pkgconf')

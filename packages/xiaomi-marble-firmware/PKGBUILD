@@ -1,4 +1,4 @@
-# Maintainer: YOURNAME <you@example.com>
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # Vendor firmware for the Xiaomi Marble (Poco F5 / Redmi Note 12 Turbo, SM7475).
 #
@@ -22,7 +22,7 @@ pkgver=1.0
 pkgrel=1
 pkgdesc="Vendor firmware for Xiaomi Marble (SM7475): SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, hexagonfs sensor registry"
 arch=('aarch64')
-url="https://github.com/YOURNAME/marble-pkgs"
+url="https://github.com/hovapia30/marble-pkgs"
 license=('custom:proprietary')
 options=('!strip' '!emptydirs')
 provides=('xiaomi-marble-firmware-hexagonfs')

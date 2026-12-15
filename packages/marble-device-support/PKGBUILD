@@ -1,4 +1,4 @@
-# Maintainer: YOURNAME <you@example.com>
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # Hardware support layer for the Xiaomi Marble (SM7475): udev rules, systemd
 # units, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment drop-ins and
@@ -23,7 +23,7 @@ pkgver=2026.12.15
 pkgrel=1
 pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
 arch=('aarch64')
-url="https://github.com/YOURNAME/marble-pkgs"
+url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
 depends=('systemd' 'alsa-ucm-conf' 'wireplumber')
 makedepends=('gcc' 'pkgconf')

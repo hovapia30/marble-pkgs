@@ -1,4 +1,4 @@
-# Maintainer: YOURNAME <you@example.com>
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # Meta package: "I want a working Marble userspace".
 #
@@ -16,7 +16,7 @@ pkgver=2026.12.15
 pkgrel=1
 pkgdesc="Meta package: complete Xiaomi Marble userspace (firmware + support + config + tools)"
 arch=('any')
-url="https://github.com/YOURNAME/marble-pkgs"
+url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
 depends=(
     'xiaomi-marble-firmware'

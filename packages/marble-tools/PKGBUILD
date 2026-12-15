@@ -1,4 +1,4 @@
-# Maintainer: YOURNAME <you@example.com>
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # Diagnostics bundle. Everything here only reads the system, so it can be
 # installed on any Marble without changing behaviour.
@@ -16,7 +16,7 @@ pkgver=2026.12.15
 pkgrel=1
 pkgdesc="Diagnostics for Xiaomi Marble: marble-doctor, boot log capture, input lag recorder"
 arch=('any')
-url="https://github.com/YOURNAME/marble-pkgs"
+url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
 depends=('systemd' 'util-linux')
 optdepends=('ssccli: raw SSC sensor dumps'
