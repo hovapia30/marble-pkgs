@@ -1,14 +1,15 @@
 # Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
 # The SSC registry is per-device factory calibration, so it is not a package
-# file: it lives on the persist partition and is copied in here before
-# hexagonrpcd serves it to the SDSP. See `marble-helper ssc-registry`.
+# file: it lives on the persist partition and is mounted in here (with the
+# Android system uid remapped onto fastrpc) before hexagonrpcd serves it to the
+# SDSP. See `marble-helper ssc-registry`.
 #
 # Order before hexagonrpcd (which opens <prefix>/sensors/registry/) and before
 # iio-sensor-proxy (which consumes the calibrated sensors).
 
 [Unit]
-Description=marble: stage the SSC sensor registry from persist for hexagonrpcd
+Description=marble: mount the SSC sensor registry from persist for hexagonrpcd
 Wants=dev-disk-by\x2dpartlabel-persist.device
 After=dev-disk-by\x2dpartlabel-persist.device
 After=local-fs.target

@@ -28,7 +28,7 @@
 #
 # Also deliberately NOT shipped: the SSC sensor registry and the factory sensor
 # calibration (the sm8475/Xiaomi/marble tree). They are per-device data on the
-# persist partition, not distro files; marble-device-support stages them from
+# persist partition, not distro files; marble-device-support mounts them from
 # persist before hexagonrpcd starts. Only the shared defaults are packaged
 # here: sensors/config/, sensors/sns_reg.conf and socinfo/.
 

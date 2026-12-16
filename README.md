@@ -29,7 +29,7 @@ Per-device or secret data must not live in a public repository:
 |---|---|
 | WLAN MAC | empty in `/etc/marble/device.conf`; `marble-firstboot` writes it to `wlan_mac.bin` and to the `.link`. Ships with the placeholder `02:00:00:00:00:01` |
 | Modem EFS (`modem_fs*`) | `/var/lib/rmtfs`, seeded from the phone's own partitions (contains IMEI) |
-| SSC sensor registry and factory sensor calibration | per-device, on the `persist` partition; `marble-ssc-registry.service` stages it under `fastrpc` and bind-mounts it over `/usr/share/qcom/sensors/registry` before `hexagonrpcd` starts |
+| SSC sensor registry and factory sensor calibration | per-device, on the `persist` partition; `marble-ssc-registry.service` mounts it read-only with the Android system uid remapped onto `fastrpc` (idmapped mount) over `/usr/share/qcom/sensors/registry` before `hexagonrpcd` starts |
 | SSH host keys, `machine-id` | generated on the device |
 | Desktop account | created by you; packages only read it. `MARBLE_USER` in `/etc/marble/device.conf` selects it, otherwise the first human account (uid 1000-59999) is used |
 | Wi-Fi PSK | never shipped, set from the UI |

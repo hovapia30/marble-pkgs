@@ -20,7 +20,7 @@
 
 pkgname=marble-device-support
 pkgver=2026.12.15
-pkgrel=1
+pkgrel=2
 pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"

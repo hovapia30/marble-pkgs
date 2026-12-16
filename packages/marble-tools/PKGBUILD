@@ -13,7 +13,7 @@
 
 pkgname=marble-tools
 pkgver=2026.12.15
-pkgrel=1
+pkgrel=2
 pkgdesc="Diagnostics for Xiaomi Marble: marble-doctor, boot log capture, input lag recorder"
 arch=('any')
 url="https://github.com/hovapia30/marble-pkgs"

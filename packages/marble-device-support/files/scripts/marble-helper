@@ -150,62 +150,95 @@ ims_enable() {
 
 # The SSC registry is per-device factory calibration, so it is never shipped in
 # a package: it is read from the real persist partition. hexagonrpcd serves
-# <prefix>/sensors/registry/, and the persist files are owned by the Android
-# system uid, so stage a copy under our own account and bind it there.
+# <prefix>/sensors/registry/, and the persist files belong to the Android system
+# uid and are mode 0600, so persist is mounted read-only a second time with that
+# uid and gid remapped onto hexagonrpcd's own account (an idmapped mount, the
+# same approach as postmarketOS's msm-firmware-loader). Nothing is copied and
+# nothing on persist is changed.
 ssc_registry() {
 	set -eu
 	# Own mount point: mac_restore() mounts persist too, and the two oneshots
 	# have no ordering between them.
 	PERSIST_MNT=/run/marble-ssc-persist
-	STAGE=/run/marble-ssc-registry
+	# Backing mount whose ownership is remapped onto fastrpc; $DEST binds into it.
+	MAPPED_MNT=/run/marble-ssc-persist-fastrpc
 	DEST=/usr/share/qcom/sensors/registry
+	persist_dev=
 	src=
 	mounted=no
 
-	# Already staged (hexagonrpcd restart): keep it, it holds the DSP's files.
+	# Already mounted (hexagonrpcd restart): keep it, it holds the DSP's files.
 	if mountpoint -q "$DEST"; then
+		echo "registry already mounted at $DEST" >&2
 		return 0
+	fi
+
+	# The idmapped mount below needs the account hexagonrpcd runs as.
+	if ! getent passwd fastrpc >/dev/null 2>&1; then
+		echo "FAIL: user 'fastrpc' does not exist (hexagonrpcd not installed?)" >&2
+		exit 1
 	fi
 
 	if [ -d /persist/sensors/registry ]; then
 		src=/persist/sensors/registry
+		persist_dev=$(findmnt -no SOURCE --target /persist 2>/dev/null || true)
 	else
 		mkdir -p "$PERSIST_MNT"
 		if ! mountpoint -q "$PERSIST_MNT"; then
-			# PARTLABEL may not be in udev yet this early; retry while UFS probes.
+			# PARTLABEL may not be in udev yet this early; UFS can take a
+			# while on a cold boot, so wait up to a minute.
 			persist_dev=$(findfs PARTLABEL=persist 2>/dev/null || true)
 			i=0
-			while [ -z "$persist_dev" ] && [ $i -lt 20 ]; do
+			while [ -z "$persist_dev" ] && [ $i -lt 120 ]; do
 				sleep 0.5
 				persist_dev=$(findfs PARTLABEL=persist 2>/dev/null || true)
 				i=$((i + 1))
 			done
 			if [ -z "$persist_dev" ]; then
-				echo "persist partition never appeared; sensor registry is empty" >&2
-				return 0
+				echo "FAIL: persist partition did not appear after 60s; sensor registry cannot be mounted" >&2
+				exit 1
 			fi
-			mount -o ro,nosuid,nodev "$persist_dev" "$PERSIST_MNT"
+			mount -o ro,nodev,noexec,nosuid "$persist_dev" "$PERSIST_MNT"
 			mounted=yes
 		fi
 		src="$PERSIST_MNT/sensors/registry"
 	fi
 
 	if [ ! -d "$src/registry" ]; then
-		echo "no sensor registry under persist; leaving $DEST empty" >&2
-		return 0
+		echo "FAIL: no sensor registry under $src; sensors would come up uncalibrated" >&2
+		exit 1
 	fi
 
-	# Copy into RAM: persist is root-owned and 0600, unreadable to fastrpc. The
-	# stage belongs to fastrpc and is what hexagonrpcd serves read-only.
-	rm -rf "$STAGE"
-	mkdir -p "$STAGE"
-	cp -a "$src/registry/." "$STAGE/"
-	if [ -f "$src/sns_reg_version" ]; then
-		cp -a "$src/sns_reg_version" "$STAGE/"
+	reg="$src/registry"
+	if [ -n "$persist_dev" ]; then
+		# Persist is owned by the Android system uid and 0600: hand the files
+		# to fastrpc through an idmapped mount instead of copying them or
+		# changing their ownership on disk.
+		uid=$(id -u fastrpc)
+		gid=$(id -g fastrpc)
+		mkdir -p "$MAPPED_MNT"
+		mount -o ro,nodev,noexec,nosuid \
+			--map-users="$(stat -c '%u' "$reg"):$uid:1" \
+			--map-groups="$(stat -c '%g' "$reg"):$gid:1" \
+			"$persist_dev" "$MAPPED_MNT"
+		reg="$MAPPED_MNT/sensors/registry/registry"
+		if [ "$(stat -c '%u' "$reg")" != "$uid" ]; then
+			echo "FAIL: idmapped mount left $src/registry owned by $(stat -c '%u' "$reg") instead of fastrpc" >&2
+			exit 1
+		fi
+	else
+		echo "warning: cannot determine the persist device; serving the registry unmapped" >&2
 	fi
-	chown -R fastrpc:fastrpc "$STAGE"
+
 	mkdir -p "$DEST"
-	mount --bind "$STAGE" "$DEST"
+	mount --bind "$reg" "$DEST"
+
+	served=$(find "$DEST" -type f | wc -l)
+	if [ "$served" -eq 0 ]; then
+		echo "FAIL: mounted sensor registry is empty" >&2
+		exit 1
+	fi
+	echo "mounted $served registry files from $src/registry at $DEST" >&2
 
 	if [ "$mounted" = yes ]; then
 		umount "$PERSIST_MNT" 2>/dev/null || true

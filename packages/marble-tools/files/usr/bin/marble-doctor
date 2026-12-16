@@ -99,6 +99,17 @@ if systemctl is-active --quiet pd-mapper.service 2>/dev/null; then
 fi
 
 head_ "sensors"
+REG=/usr/share/qcom/sensors/registry
+if mountpoint -q "$REG" 2>/dev/null; then
+    n=$(find "$REG" -type f 2>/dev/null | wc -l)
+    if [ "$n" -gt 0 ]; then
+        ok "SSC registry mounted from persist ($n files)"
+    else
+        fail "SSC registry mounted at $REG but empty"
+    fi
+else
+    fail "SSC registry not mounted at $REG (marble-ssc-registry.service)"
+fi
 if systemctl is-active --quiet iio-sensor-proxy.service; then
     ok "iio-sensor-proxy active"
 else
