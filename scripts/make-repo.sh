@@ -18,8 +18,7 @@
 # Notes:
 #   - makepkg needs fakeroot. On a normal Arch kernel the stock package is
 #     enough; only in a chroot running on the Android kernel (CONFIG_SYSVIPC=n)
-#     the TCP variant has to be installed into /usr/local first, see
-#     docs/PACKAGING.md.
+#     the TCP variant has to be installed into /usr/local first.
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "$0")/.." && pwd)

@@ -40,18 +40,6 @@ No package contains a filesystem UUID, partition UUID or stable device identity.
 The NetworkManager profile UUID in `life.nmconnection` is only a keyfile
 identifier, not an identifier of the phone.
 
-## Repository layout
-
-```
-packages/<name>/{PKGBUILD,files/...}   one directory per package
-scripts/bootstrap.sh                   fresh rootfs -> working phone
-scripts/make-repo.sh                   build all packages, repo-add, optional --register
-scripts/cleanup-drift.sh               remove the pre-package leftovers
-docs/INSTALL.md                        kernel/DTB/ESP requirements
-docs/PACKAGING.md                      how the local repo is built and hosted
-CREDITS.md                             where the packaged work comes from
-```
-
 ## Quick start on the phone
 
 Run as root inside the booted Arch install. `sda35` must be the rootfs you are
@@ -87,9 +75,6 @@ Order matters: build first, install second, delete leftovers third.
 `cleanup-drift.sh --apply` refuses to run while `marble-device-support`,
 `marble-tools` and `marble-config` are not installed, because it deletes the
 hand-made copies of the same udev rules and units.
-
-See [docs/PACKAGING.md](docs/PACKAGING.md) for hosting the binary repository on
-GitHub Releases.
 
 ## License
 
