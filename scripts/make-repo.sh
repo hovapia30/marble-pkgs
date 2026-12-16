@@ -12,7 +12,7 @@
 #   --sign KEYID      sign every package (.sig) and the database (repo-add -s -k)
 #   --sign-auto       same, using the first secret key in the current keyring
 #
-# Firmware: xiaomi-marble-firmware ships its blobs as files/usr in the package
+# Firmware: firmware-xiaomi-marble ships its blobs as files/usr in the package
 # directory, so it builds like every other package.
 #
 # Notes:

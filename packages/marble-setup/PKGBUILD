@@ -24,7 +24,7 @@ arch=('any')
 url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
 depends=(
-    'xiaomi-marble-firmware'
+    'firmware-xiaomi-marble'
     'marble-device-support'
     'marble-config'
     'marble-tools'

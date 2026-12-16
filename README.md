@@ -12,7 +12,7 @@ DTB and the ESP boot entry are deliberately **out of scope** — see
 
 | Package | Role |
 |---|---|
-| `xiaomi-marble-firmware` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, shared sensor config defaults. The blobs are plain files in the package directory, so CI packages them and the package installs from `[marble]` like the rest. |
+| `firmware-xiaomi-marble` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, shared sensor config defaults. The blobs are plain files in the package directory, so CI packages them and the package installs from `[marble]` like the rest. |
 | `marble-device-support` | udev rules, systemd units and drop-ins, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment, tuning helpers (`marble-touchboost`, `marble-input-latency`, …). |
 | `marble-config` | Host-specific `/etc`: SDDM (autologin written per boot), NetworkManager (MAC policy, Life APN), journald, logind, `/etc/marble/device.conf`. All files are in `backup=()`. |
 | `marble-qcom-tools` | `qrtr-ns`, `rmtfs`, `tqftpserv`, `hexagonrpcd`, `pd-mapper` from linux-msm. |

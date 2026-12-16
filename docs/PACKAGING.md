@@ -3,8 +3,8 @@
 ## What lives where
 
 - **GitHub (git)** — `PKGBUILD`s, configs, scripts, documentation, the four
-  KWin patches, and the firmware blobs of `xiaomi-marble-firmware` under
-  `packages/xiaomi-marble-firmware/files/usr/`.
+  KWin patches, and the firmware blobs of `firmware-xiaomi-marble` under
+  `packages/firmware-xiaomi-marble/files/usr/`.
 - **GitHub Releases** — built `*.pkg.tar.zst` and `marble.db*`. The `repo-*`
   releases double as the pacman server.
 
@@ -51,7 +51,7 @@ Two details that matter when the build runs somewhere other than this phone:
   the rest of the `marble-*` set, `plasma-mobile` and friends — do not exist in
   any pacman repository, and installing them is pointless for a package that
   only carries `depends`.
-`xiaomi-marble-firmware` has no sources to fetch: `package()` copies
+`firmware-xiaomi-marble` has no sources to fetch: `package()` copies
 `files/usr` into the package. The blobs are ordinary tracked files, so a change
 to them shows up in review like any other change.
 
@@ -163,7 +163,7 @@ gh release edit "$tag" --draft=false --latest
 
 ## Updating the firmware
 
-The blobs are tracked files under `packages/xiaomi-marble-firmware/files/usr/`,
+The blobs are tracked files under `packages/firmware-xiaomi-marble/files/usr/`,
 laid out exactly as they must appear in `/`. To change them, replace the files in
 that tree, bump `pkgrel` (or `pkgver` for a new blob set) and commit. Nothing is
 published separately: the next `repo-*` release carries the rebuilt package.

@@ -57,7 +57,7 @@ fi
 if [ -d /usr/lib/firmware/qcom/sm8475/xiaomi/marble ]; then
     ok "SLPI/ADSP/modem firmware tree present"
 else
-    fail "xiaomi-marble-firmware not installed (qcom/sm8475/xiaomi/marble)"
+    fail "firmware-xiaomi-marble not installed (qcom/sm8475/xiaomi/marble)"
 fi
 
 head_ "wi-fi"

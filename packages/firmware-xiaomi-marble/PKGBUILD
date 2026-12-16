@@ -32,7 +32,7 @@
 # persist before hexagonrpcd starts. Only the shared defaults are packaged
 # here: sensors/config/, sensors/sns_reg.conf and socinfo/.
 
-pkgname=xiaomi-marble-firmware
+pkgname=firmware-xiaomi-marble
 pkgver=1.0
 pkgrel=2
 pkgdesc="Vendor firmware for Xiaomi Marble (SM7475): SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, sensor config defaults"
@@ -40,8 +40,9 @@ arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
 license=('custom:proprietary')
 options=('!strip' '!emptydirs')
-provides=('xiaomi-marble-firmware-hexagonfs')
-conflicts=('firmware-xiaomi-marble' 'firmware-xiaomi-marble-hexagonfs')
+provides=('firmware-xiaomi-marble-hexagonfs')
+conflicts=('xiaomi-marble-firmware' 'xiaomi-marble-firmware-hexagonfs')
+replaces=('xiaomi-marble-firmware')
 
 package() {
     # files/usr mirrors /: copy it as is, then drop what is per-device.

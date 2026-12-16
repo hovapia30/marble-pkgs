@@ -12,7 +12,7 @@ pkg/
 *.db.tar.gz
 # ...but the signed wireless regulatory database is real firmware, not repo
 # metadata, so the *.db rule above must not swallow it.
-!packages/xiaomi-marble-firmware/files/usr/lib/firmware/regulatory.db
+!packages/firmware-xiaomi-marble/files/usr/lib/firmware/regulatory.db
 *.files
 *.files.tar.gz
 # makepkg artefacts

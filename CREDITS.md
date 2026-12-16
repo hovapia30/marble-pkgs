@@ -28,11 +28,12 @@ All from the [linux-msm](https://github.com/linux-msm) organisation, built by
 
 ## Firmware
 
-`xiaomi-marble-firmware` only repackages blobs that are taken from the phone's
-own partitions: SLPI/ADSP/CDSP/modem images, ath11k WCN6855 board files and
-regulatory database, Adreno SQE/GMU firmware, speaker ACF and the hexagonfs
-sensor registry. They remain the property of Xiaomi, Qualcomm and the
-respective vendors; they are not stored in git and are not covered by this
+`firmware-xiaomi-marble` repackages blobs taken from the phone's own
+partitions and initially collected in
+[iLtanaka/firmware-xiaomi-marble](https://github.com/iLtanaka/firmware-xiaomi-marble):
+SLPI/ADSP/CDSP/modem images, ath11k WCN6855 board files and regulatory
+database, Adreno SQE/GMU firmware and speaker ACF. They remain the property
+of Xiaomi, Qualcomm and the respective vendors and are not covered by this
 repository's license.
 
 ## Base system
