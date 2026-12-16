@@ -28,7 +28,7 @@
 
 pkgname=marble-qcom-tools
 pkgver=2026.12.15
-pkgrel=2
+pkgrel=3
 pkgdesc="QRTR/rmtfs/tqftpserv/hexagonrpcd userspace for Xiaomi Marble"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
@@ -93,14 +93,14 @@ package() {
         DESTDIR="${pkgdir}" meson install -C "build-$p" --no-rebuild
     done
 
-    # marble-device-support ships the Arch-specific units for rmtfs and
-    # tqftpserv; drop the upstream copies installed by meson so the two
-    # packages do not fight over the same paths.
-    rm -f "${pkgdir}/usr/lib/systemd/system/rmtfs.service" \
-          "${pkgdir}/usr/lib/systemd/system/tqftpserv.service"
-
     cd "${srcdir}/rmtfs"
     make DESTDIR="${pkgdir}" prefix=/usr install
+
+    # marble-device-support ships the Arch-specific units for rmtfs and
+    # tqftpserv; drop the upstream copies installed by meson and the rmtfs
+    # Makefile so the two packages do not fight over the same paths.
+    rm -f "${pkgdir}/usr/lib/systemd/system/rmtfs.service" \
+          "${pkgdir}/usr/lib/systemd/system/tqftpserv.service"
 
     # The hexagonrpcd units come from upstream; the marble registry drop-in is
     # shipped by marble-device-support so it survives an upgrade of this package.
