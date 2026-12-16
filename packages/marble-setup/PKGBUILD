@@ -13,7 +13,7 @@
 
 pkgname=marble-setup
 pkgver=2026.12.15
-pkgrel=1
+pkgrel=2
 # Meta package: it ships no code, so its dependencies are not needed to build
 # it. Without this marker makepkg -s would insist on installing the firmware
 # (which the CI run deliberately skips) and the rest of the marble-* set,
