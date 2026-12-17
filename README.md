@@ -40,6 +40,40 @@ No package contains a filesystem UUID, partition UUID or stable device identity.
 The NetworkManager profile UUID in `life.nmconnection` is only a keyfile
 identifier, not an identifier of the phone.
 
+## Install from the `[marble]` repository
+
+Prebuilt packages are published to the latest GitHub release of this
+repository and signed with the `marble-pkgs` key (fingerprint
+`77B6AA8E2763477B2C2A072D7F5B8811F8159A7C`).
+
+1. Trust the signing key once:
+
+   ```bash
+   curl -fsSLo /tmp/marble-pkgs.gpg \
+     https://raw.githubusercontent.com/hovapia30/marble-pkgs/main/packages/marble-keyring/files/usr/share/pacman/keyrings/marble-pkgs.gpg
+   sudo pacman-key --add /tmp/marble-pkgs.gpg
+   sudo pacman-key --lsign-key 77B6AA8E2763477B2C2A072D7F5B8811F8159A7C
+   ```
+
+2. Append the repository to `/etc/pacman.conf`:
+
+   ```ini
+   [marble]
+   Server = https://github.com/hovapia30/marble-pkgs/releases/latest/download
+   SigLevel = Required DatabaseOptional
+   ```
+
+3. Sync and install:
+
+   ```bash
+   sudo pacman -Sy
+   sudo pacman -S --needed marble-setup
+   ```
+
+The `marble-keyring` package keeps the key imported and locally signed on
+install/upgrade. `SigLevel = Optional TrustAll` is only for local unsigned
+test repositories built without `--sign`.
+
 ## Quick start on the phone
 
 Run as root inside the booted Arch install. `sda35` must be the rootfs you are
