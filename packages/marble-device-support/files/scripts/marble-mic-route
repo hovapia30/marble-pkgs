@@ -1,0 +1,41 @@
+#!/bin/sh
+# Route the WCD9385 top microphone (TX DEC0 -> SWR_MIC0 -> ADC1) on the
+# Marble audio card. WirePlumber stays on the Pro Audio profile because the
+# HiFi UCM verb references controls that do not exist, so the route is
+# applied once the sound card appears instead of relying on the UCM.
+# The bottom microphone (channel 1) is not routed yet.
+#
+# Usage: marble-mic-route [card]
+
+card="${1:-0}"
+status=0
+
+ctl() {
+    if ! amixer -c "$card" sset "$@" >/dev/null; then
+        echo "marble-mic-route: amixer -c $card sset $* failed" >&2
+        status=1
+    fi
+}
+
+# Top microphone: DEC0 -> SWR_MIC0 -> ADC1
+ctl 'TX DEC0 MUX' SWR_MIC
+ctl 'TX SMIC MUX0' SWR_MIC0
+ctl 'TX_AIF1_CAP Mixer DEC0' on
+ctl 'DEC0 MODE' ADC_DEFAULT
+ctl 'TX_DEC0' 84
+ctl 'ADC1_MIXER' on
+ctl 'ADC1' 10 on
+ctl 'TX0 MODE' ADC_NORMAL
+
+# Bottom microphone: DEC1 -> ADC4 (kept off until channel 1 is verified)
+ctl 'TX DEC1 MUX' SWR_MIC
+ctl 'TX SMIC MUX1' ZERO
+ctl 'DEC1 MODE' ADC_DEFAULT
+ctl 'TX_DEC1' 84
+ctl 'ADC4 MUX' INP5
+ctl 'TX3 MODE' ADC_NORMAL
+ctl 'ADC4' 8 on
+ctl 'ADC4_MIXER' on
+ctl 'TX_AIF1_CAP Mixer DEC1' on
+
+exit "$status"

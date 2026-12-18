@@ -1,0 +1,14 @@
+[Unit]
+Description=Apply the Marble microphone mixer route
+Documentation=https://github.com/hovapia30/marble-pkgs
+ConditionPathExists=/dev/snd/controlC0
+After=sound.target
+Wants=sound.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/marble-mic-route 0
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sound.target

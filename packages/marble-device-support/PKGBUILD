@@ -61,6 +61,7 @@ package() {
     install -m 755 scripts/marble-current-user      "${pkgdir}/usr/libexec/marble-current-user"
     install -m 755 scripts/marble-rescue-login      "${pkgdir}/usr/libexec/marble-rescue-login"
     install -m 755 scripts/usb-gadget               "${pkgdir}/usr/libexec/usb-gadget"
+    install -m 755 scripts/marble-mic-route         "${pkgdir}/usr/libexec/marble-mic-route"
 
     # --- config drop-ins ----------------------------------------------------
     install -Dm 644 modprobe/marble-camera.conf  "${pkgdir}/usr/lib/modprobe.d/marble-camera.conf"
@@ -142,6 +143,7 @@ package() {
     install -d "${pkgdir}/usr/lib/systemd/system-preset"
     cat > "${pkgdir}/usr/lib/systemd/system-preset/99-marble.preset" <<'EOF'
 enable marble-compositor-boost.service
+enable marble-mic-route.service
 enable marble-hardware-tuning.service
 enable marble-input-latency.service
 enable marble-panel-on.service
