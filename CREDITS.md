@@ -40,6 +40,9 @@ repository's license.
 
 - [KDE Plasma Mobile](https://invent.kde.org/plasma/plasma-mobile), KWin, SDDM
   and the rest of the KDE stack
+- [plasma-nm](https://invent.kde.org/plasma/plasma-nm) — NetworkManager applet
+  and KCMs (packaged here as `plasma-nm-marble` with a fix for the Wi-Fi KCM
+  toggle loop)
 - [mobile-config-firefox](https://gitlab.nura.eco/nura/mobile-config-firefox)
   — Firefox mobile tweaks (packaged here as `mobile-config-firefox`, with a
   local patch for Google search on regional domains)

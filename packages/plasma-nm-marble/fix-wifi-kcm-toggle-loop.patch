@@ -1,0 +1,36 @@
+--- a/kcms/kcm_wifi_mobile/ui/main.qml
++++ b/kcms/kcm_wifi_mobile/ui/main.qml
+@@ -36,6 +36,7 @@
+ 
+     PlasmaNM.EnabledConnections {
+         id: enabledConnections
++        onWirelessEnabledChanged: wifiSwitch.checked = Qt.binding(() => enabledConnections.wirelessEnabled)
+     }
+ 
+     PlasmaNM.NetworkModel {
+@@ -86,10 +87,7 @@
+                 id: wifiSwitch
+                 text: i18n("Wi-Fi")
+                 checked: enabledConnections.wirelessEnabled
+-                onCheckedChanged: {
+-                    handler.enableWireless(checked);
+-                    checked = Qt.binding(() => enabledConnections.wirelessEnabled);
+-                }
++                onToggled: handler.enableWireless(checked)
+             }
+ 
+             FormCard.FormDelegateSeparator {}
+--- a/kcms/kcm_wifi_mobile/ui/MorePage.qml
++++ b/kcms/kcm_wifi_mobile/ui/MorePage.qml
+@@ -20,10 +20,7 @@
+             id: connectionNotificationsSwitch
+             text: i18n("Notifications for connection changes")
+             checked: kcm.connectionNotificationsEnabled
+-            onCheckedChanged: {
+-                kcm.connectionNotificationsEnabled = checked;
+-                checked = Qt.binding(() => kcm.connectionNotificationsEnabled);
+-            }
++            onToggled: kcm.connectionNotificationsEnabled = checked
+         }
+     }
+ }

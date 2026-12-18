@@ -32,7 +32,7 @@ depends=(
     # userspace stack the device layer expects
     'iio-sensor-proxy' 'libssc' 'feedbackd'
     'networkmanager' 'modemmanager' 'wireplumber' 'alsa-ucm-conf'
-    'sddm' 'plasma-mobile' 'plasma-keyboard' 'qmlkonsole'
+    'sddm' 'plasma-mobile' 'plasma-keyboard' 'qmlkonsole' 'plasma-nm-marble'
     'firefox' 'mobile-config-firefox' 'rtkit' 'libnotify'
 )
 optdepends=(
