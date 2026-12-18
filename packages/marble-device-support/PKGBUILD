@@ -17,6 +17,8 @@
 # udev/90-iio-sensor-proxy-ssc-accel-proximity.rules is deliberately not
 # installed: 79-marble-ssc-accel.rules replaces it (it must run before
 # 80-iio-sensor-proxy.rules, where the "no type" check and SYSTEMD_WANTS live).
+#   sounds/ocean/stereo/*              (channel aliases and the KCM test sound)
+#
 
 pkgname=marble-device-support
 pkgver=2026.12.15
@@ -25,7 +27,7 @@ pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, U
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
-depends=('systemd' 'alsa-ucm-conf' 'wireplumber')
+depends=('systemd' 'alsa-ucm-conf' 'wireplumber' 'ocean-sound-theme' 'sound-theme-freedesktop')
 makedepends=('gcc' 'pkgconf')
 # marble-camera links GStreamer; it is built but stays disabled until the
 # camera work is resumed.
@@ -85,6 +87,13 @@ package() {
     # --- WirePlumber --------------------------------------------------------
     install -Dm 644 wireplumber/50-marble-camera.conf "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/50-marble-camera.conf"
     install -Dm 644 wireplumber/51-marble-audio.conf  "${pkgdir}/usr/share/wireplumber/wireplumber.conf.d/51-marble-audio.conf"
+
+    # --- sound theme aliases ------------------------------------------------
+    # The Ocean theme has no audio-channel-front-*/rear-*/side-* sounds and
+    # no "test" event, and Pro Audio names its channels aux0/aux1. Without
+    # the aliases KCM's speaker test falls back to the noise test signal.
+    install -d "${pkgdir}/usr/share/sounds/ocean/stereo"
+    cp -a sounds/ocean/stereo/. "${pkgdir}/usr/share/sounds/ocean/stereo/"
 
     # --- libcamera IPA ------------------------------------------------------
     install -Dm 644 camera/imx355.yaml "${pkgdir}/usr/share/libcamera/ipa/simple/imx355.yaml"
