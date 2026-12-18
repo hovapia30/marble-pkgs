@@ -1,0 +1,14 @@
+#!/bin/sh
+# Wait until iio-sensor-proxy reports the accelerometer before KWin starts.
+# KWin 6.8.4 reads HasAccelerometer only when net.hadess.SensorProxy appears
+# and does not recover if the proxy has not finished probing yet, leaving the
+# output marked "Auto Rotate Policy: incapable".
+i=0
+while [ "$i" -lt 150 ]; do
+    if [ "$(busctl --system get-property net.hadess.SensorProxy /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer 2>/dev/null)" = "b true" ]; then
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 0.2
+done
+exit 0

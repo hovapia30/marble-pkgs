@@ -61,6 +61,7 @@ package() {
     install -m 755 scripts/marble-current-user      "${pkgdir}/usr/libexec/marble-current-user"
     install -m 755 scripts/marble-rescue-login      "${pkgdir}/usr/libexec/marble-rescue-login"
     install -m 755 scripts/usb-gadget               "${pkgdir}/usr/libexec/usb-gadget"
+    install -m 755 scripts/marble-wait-sensor-proxy "${pkgdir}/usr/libexec/marble-wait-sensor-proxy"
     install -m 755 scripts/marble-mic-route         "${pkgdir}/usr/libexec/marble-mic-route"
 
     # --- config drop-ins ----------------------------------------------------
@@ -115,6 +116,11 @@ package() {
     done
     install -Dm 644 udev/hwdb.d/61-marble-touchscreen.hwdb \
         "${pkgdir}/usr/lib/udev/hwdb.d/61-marble-touchscreen.hwdb"
+
+    # KWin reads HasAccelerometer only when SensorProxy appears; wait for
+    # iio-sensor-proxy before starting it so Auto Rotate stays capable.
+    install -Dm 644 systemd/user/plasma-kwin_wayland.service.d/10-marble-wait-sensor-proxy.conf \
+        "${pkgdir}/usr/lib/systemd/user/plasma-kwin_wayland.service.d/10-marble-wait-sensor-proxy.conf"
 
     # --- systemd units ------------------------------------------------------
     for u in systemd/*.service; do
