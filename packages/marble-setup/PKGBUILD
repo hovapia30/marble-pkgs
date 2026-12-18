@@ -33,7 +33,7 @@ depends=(
     'iio-sensor-proxy' 'libssc' 'feedbackd'
     'networkmanager' 'modemmanager' 'wireplumber' 'alsa-ucm-conf'
     'sddm' 'plasma-mobile' 'plasma-keyboard' 'qmlkonsole'
-    'firefox' 'rtkit' 'libnotify'
+    'firefox' 'mobile-config-firefox' 'rtkit' 'libnotify'
 )
 optdepends=(
     'hunspell-ru: Russian spell check'

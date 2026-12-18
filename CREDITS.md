@@ -36,6 +36,21 @@ database, Adreno SQE/GMU firmware and speaker ACF. They remain the property
 of Xiaomi, Qualcomm and the respective vendors and are not covered by this
 repository's license.
 
+## Desktop and userspace
+
+- [KDE Plasma Mobile](https://invent.kde.org/plasma/plasma-mobile), KWin, SDDM
+  and the rest of the KDE stack
+- [mobile-config-firefox](https://gitlab.nura.eco/nura/mobile-config-firefox)
+  — Firefox mobile tweaks (packaged here as `mobile-config-firefox`, with a
+  local patch for Google search on regional domains)
+- [qbootctl](https://github.com/linux-msm/qbootctl) — A/B slot control for
+  Qualcomm devices (built locally, not shipped here)
+- [libssc](https://github.com/DylanVanAssche/libssc),
+  [iio-sensor-proxy](https://gitlab.freedesktop.org/hadess/iio-sensor-proxy),
+  [feedbackd](https://source.puri.sm/Librem5/feedbackd),
+  [WirePlumber](https://pipewire.pages.freedesktop.org/wireplumber/) and
+  [rtkit](https://github.com/heftig/rtkit) — sensors, haptics and audio glue
+
 ## Base system
 
 - [Arch Linux ARM](https://archlinuxarm.org) — root filesystem and package

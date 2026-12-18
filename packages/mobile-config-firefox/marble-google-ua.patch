@@ -1,0 +1,24 @@
+From: hovapia30 <hovapia30@users.noreply.github.com>
+Subject: [PATCH] Use Chrome Android UA for all Google search domains
+
+The upstream rule only matches google.com and sends Firefox Android, which
+still gets the old search layout on regional domains (google.ru, google.de,
+...). Match any dotted Google TLD and present the Chrome Android UA, like
+drive.google.com already does.
+---
+ src/modules/UserAgentManager.sys.mjs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/modules/UserAgentManager.sys.mjs b/src/modules/UserAgentManager.sys.mjs
+index 2f2e6a4..f0c5c96 100644
+--- a/src/modules/UserAgentManager.sys.mjs
++++ b/src/modules/UserAgentManager.sys.mjs
+@@ -27,7 +27,7 @@ export class UserAgentManager {
+         // FIX: Google login not trusting the browser
+         "^https?://accounts.google.com($|/)": UA_FIREFOX_DESKTOP,
+         // FIX: Google Search showing up as the old layout
+-        "^https?://(www.)?google.com($|/)": UA_FIREFOX_ANDROID,
++        "^https?://(www\\.)?google\\.[a-z.]+($|/)": UA_CHROME_ANDROID,
+         // FIX: ???
+         "^https?://drive.google.com($|/)": UA_CHROME_ANDROID,
+         // FIX: Google Maps search bar not being interactive

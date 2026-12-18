@@ -1,0 +1,32 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# Mobile and privacy friendly prefs/policies/user-agent rules for Firefox.
+# Arch's repo still ships 4.6.0, which predates the Firefox >=128 ESM loader
+# rework, so the current release is packaged here. The patch makes Google
+# search on regional domains (google.ru, google.de, ...) use the Chrome
+# Android UA instead of the old layout.
+
+pkgname=mobile-config-firefox
+pkgver=5.5.2
+pkgrel=1
+pkgdesc="Mobile and privacy friendly configuration for Firefox"
+arch=('any')
+url="https://gitlab.nura.eco/nura/mobile-config-firefox"
+license=('GPL-3.0-or-later')
+depends=('firefox')
+source=(
+    "$pkgname-$pkgver.tar.gz::https://gitlab.nura.eco/nura/mobile-config-firefox/-/archive/$pkgver/mobile-config-firefox-$pkgver.tar.gz"
+    'marble-google-ua.patch'
+)
+sha256sums=('3b69740272619d74c7bdada4ffe6284c40c7535821023afc178f56d55b8dd9ec'
+            '04c93cabb13861dbc1c925733d542608a21c0ef62dd41546e4844f957c73e810')
+
+prepare() {
+    cd "$srcdir/$pkgname-$pkgver"
+    patch -Np1 -i "$srcdir/marble-google-ua.patch"
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    make install DESTDIR="$pkgdir" FIREFOX_DIR=/usr/lib/firefox
+}
