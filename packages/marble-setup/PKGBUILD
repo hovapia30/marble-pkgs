@@ -13,7 +13,7 @@
 
 pkgname=marble-setup
 pkgver=2026.12.15
-pkgrel=3
+pkgrel=4
 # Meta package: it ships no code, so its dependencies are not needed to build
 # it. Without this marker makepkg -s would insist on installing the firmware
 # (which the CI run deliberately skips) and the rest of the marble-* set,
@@ -34,6 +34,8 @@ depends=(
     'networkmanager' 'modemmanager' 'wireplumber' 'alsa-ucm-conf'
     'sddm' 'plasma-mobile' 'plasma-keyboard' 'qmlkonsole' 'plasma-nm-marble'
     'firefox' 'mobile-config-firefox' 'rtkit' 'libnotify'
+    # FPC 1540 fingerprint: QTEE backend, patched libfprint, fprintd
+    'marble-fpc-sensor' 'libfprint-marble' 'fprintd'
 )
 optdepends=(
     'hunspell-ru: Russian spell check'

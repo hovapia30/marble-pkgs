@@ -14,6 +14,24 @@ other people. This file lists where that work comes from.
   here started as that tree and was re-packaged for Arch, with device-local
   additions. Thank you.
 
+## Fingerprint
+
+- **[GhfunNiHe/marble-device-support](https://github.com/GhfunNiHe/marble-device-support)**
+  and **[GhfunNiHe/marble-deb-packages](https://github.com/GhfunNiHe/marble-deb-packages)**
+  — `marble-fpc-sensor`/`marble-fpc-test` (MIT; `fpc_qtee_compat.h` is from
+  ianchb's Xiaomi Sheng FPC1553 project, Apache-2.0), the `marble_fpc`
+  libfprint driver and the `fprintd`/`modem_a` systemd integration. The
+  Arch packages `marble-fpc-sensor` and `libfprint-marble` repackage that
+  work and port the libfprint patch to 1.94.100.
+- **[libfprint](https://gitlab.freedesktop.org/libfprint/libfprint)** and
+  **[fprintd](https://gitlab.freedesktop.org/libfprint/fprintd)** — stock
+  fingerprint daemon/stack (fprintd comes from the Arch repositories).
+- **[Qualcomm minkipc](https://github.com/qualcomm/minkipc)**,
+  **[quic-teec](https://github.com/quic/quic-teec)** and
+  **[QCBOR](https://github.com/laurencelundblade/QCBOR)** — bundled statically
+  into `marble-fpc-sensor` at pinned commits (BSD-3-Clause); their license
+  texts ship in `/usr/share/doc/marble-fpc-sensor/`.
+
 ## Upstream projects packaged here
 
 All from the [linux-msm](https://github.com/linux-msm) organisation, built by

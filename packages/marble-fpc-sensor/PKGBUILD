@@ -1,0 +1,110 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# Userspace backend for the FPC 1540 fingerprint sensor on Xiaomi marble.
+#
+# marble-fpc-sensor claims the sensor through QTEE (/dev/tee0), loads the
+# signed fpcmar TA from modem_a and speaks the READY/ARMED/TOUCH/PRESENT/
+# ABSENT/CLOSE protocol with the marble_fpc driver in libfprint-marble.
+# The matching libfprint driver is packaged separately as libfprint-marble.
+#
+# Sources of the helper are the GhfunNiHe/marble-device-support fingerprint/
+# tree; the mink/QTEE/QCBOR pieces are pinned to the exact commits used by
+# GhfunNiHe/marble-deb-packages (marble-fpc-sensor 0.2-1+marble1) and built
+# as a private static libmink.a, so no system libminkadaptor package is
+# needed on Arch. linux-api-headers supplies <linux/tee.h> with QTEE.
+
+pkgname=marble-fpc-sensor
+pkgver=0.2
+pkgrel=1
+pkgdesc="FPC 1540 fingerprint sensor backend for Xiaomi Marble (QTEE helper + fprintd integration)"
+arch=('aarch64')
+url="https://github.com/hovapia30/marble-pkgs"
+license=('MIT' 'Apache-2.0' 'BSD-3-Clause')
+depends=('glibc' 'systemd' 'util-linux' 'coreutils' 'bash')
+makedepends=('gcc' 'binutils' 'linux-api-headers')
+optdepends=('fprintd: system-wide fingerprint authentication via fprintd')
+provides=('marble-fpc-test=0.2')
+replaces=('marble-fpc-test')
+source=(
+    "https://github.com/qualcomm/minkipc/archive/ce145804d9e994e0a7913f8d224d52e84bce6608.tar.gz"
+    "https://github.com/quic/quic-teec/archive/34fa8197a34a06ec0187c2958c776f3c3a6b9ec1.tar.gz"
+    "https://github.com/laurencelundblade/QCBOR/archive/590a23daf65af068cee81555c597063150e23539.tar.gz"
+)
+sha256sums=(
+    'e52b2e6ed0ec4ae618800fe14741cae5a1372d1f3118140cab833d163db46b4c'
+    '056c890e09d296c4108c60bb541f8965ed25ad67312c46a169fb4cb7664551db'
+    'daa1dad6c37e445fd43cb577fe4668fb0485eea32aedd1bbc5de718cddd2aa30'
+)
+
+_minkipc_commit=ce145804d9e994e0a7913f8d224d52e84bce6608
+_quic_teec_commit=34fa8197a34a06ec0187c2958c776f3c3a6b9ec1
+_qcbor_commit=590a23daf65af068cee81555c597063150e23539
+
+build() {
+    cd "$srcdir"
+    local mink="$srcdir/minkipc-$_minkipc_commit/libminkadaptor"
+    local qtee="$srcdir/quic-teec-$_quic_teec_commit/libqcomtee"
+    local qcbor="$srcdir/QCBOR-$_qcbor_commit"
+    local inc=(
+        -I"$qtee/src" -I"$qtee/include"
+        -I"$mink/include" -I"$mink/src"
+        -I"$qcbor/inc"
+    )
+    local fpc_flags=(-std=gnu17 -ffunction-sections -fdata-sections
+                     -D_GNU_SOURCE -DUSE_QCBOR)
+    local srcs=(
+        "$mink/src/mink_adaptor.c"
+        "$mink/src/supplicant.c"
+        "$qtee/src/qcomtee_object.c"
+        "$qtee/src/objects/credentials_obj.c"
+        "$qtee/src/objects/mem_obj.c"
+        "$qcbor/src/UsefulBuf.c"
+        "$qcbor/src/qcbor_encode.c"
+        "$qcbor/src/ieee754.c"
+    )
+    local objs=() src obj
+    local cc="${CC:-gcc}" ar="${AR:-ar}"
+
+    mkdir -p obj
+    for src in "${srcs[@]}"; do
+        obj="obj/$(basename "${src%.c}").o"
+        $cc $CPPFLAGS $CFLAGS "${fpc_flags[@]}" "${inc[@]}" \
+            -c "$src" -o "$obj"
+        objs+=("$obj")
+    done
+    $cc $CPPFLAGS $ASFLAGS "${inc[@]}" -c "$mink/src/syscall.S" -o obj/syscall.o
+    objs+=(obj/syscall.o)
+    $ar crs obj/libmink.a "${objs[@]}"
+
+    $cc $CPPFLAGS $CFLAGS "${fpc_flags[@]}" "${inc[@]}" \
+        "${startdir}/files/fingerprint/fpcmar-sensor.c" \
+        "${startdir}/files/fingerprint/marble_touch.c" \
+        "${startdir}/files/fingerprint/marble_firmware.c" \
+        $LDFLAGS -Wl,--gc-sections,-z,noexecstack \
+        obj/libmink.a -pthread -lm -o marble-fpc-sensor
+}
+
+package() {
+    cd "$srcdir"
+    install -Dm 755 marble-fpc-sensor \
+        "$pkgdir/usr/libexec/marble-fpc-sensor"
+    install -Dm 755 "${startdir}/files/fingerprint/marble-fpc-test" \
+        "$pkgdir/usr/bin/marble-fpc-test"
+
+    local doc="$pkgdir/usr/share/doc/$pkgname"
+    install -d "$doc"
+    install -m 644 "${startdir}/files/fingerprint/COPYING" \
+        "${startdir}/files/fingerprint/LICENSE" \
+        "${startdir}/files/fingerprint/NOTICE" "$doc/"
+    install -m 644 "$srcdir/minkipc-$_minkipc_commit/LICENSE.txt" \
+        "$doc/minkipc-LICENSE"
+    install -m 644 "$srcdir/quic-teec-$_quic_teec_commit/LICENSE.txt" \
+        "$doc/quic-teec-LICENSE"
+    install -m 644 "$srcdir/QCBOR-$_qcbor_commit/LICENSE" \
+        "$doc/QCBOR-LICENSE"
+
+    install -Dm 644 "${startdir}/files/systemd/run-marble-fingerprint-firmware.mount" \
+        "$pkgdir/usr/lib/systemd/system/run-marble-fingerprint-firmware.mount"
+    install -Dm 644 "${startdir}/files/systemd/50-marble-fpc.conf" \
+        "$pkgdir/usr/lib/systemd/system/fprintd.service.d/50-marble-fpc.conf"
+}
