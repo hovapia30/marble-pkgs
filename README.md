@@ -14,7 +14,7 @@ DTB and the ESP boot entry are deliberately **out of scope** — see
 |---|---|
 | `firmware-xiaomi-marble` | Vendor blobs: SLPI/ADSP/modem, ath11k WCN6855 hw2.1, GPU SQE/GMU, speaker ACF, shared sensor config defaults. The blobs are plain files in the package directory, so CI packages them and the package installs from `[marble]` like the rest. |
 | `marble-device-support` | udev rules, systemd units and drop-ins, ALSA UCM, WirePlumber policy, modprobe/sysctl/environment, tuning helpers (`marble-touchboost`, `marble-input-latency`, …). |
-| `marble-fpc-sensor` | FPC 1540 backend helper (`marble-fpc-sensor`), `marble-fpc-test` diagnostic, and the `fprintd` drop-in / read-only `modem_a` firmware mount for QTEE. |
+| `marble-fpc-sensor` | FPC 1540 backend helper (`marble-fpc-sensor`), `marble-fpc-test` diagnostic, and the `fprintd` drop-in / read-only `modem_a` firmware mount for QTEE. Installs `/etc/modprobe.d/disable-fpc1540.conf` and masks both service units by default, so the sensor stays disabled until explicitly enabled. |
 | `libfprint-marble` | `libfprint` 1.94.100 with the Xiaomi Marble `marble_fpc` driver (`provides/conflicts/replaces libfprint`). |
 | `marble-config` | Host-specific `/etc`: SDDM (autologin written per boot), NetworkManager (MAC policy, Life APN), journald, logind, `/etc/marble/device.conf`. All files are in `backup=()`. |
 | `marble-qcom-tools` | `qrtr-ns`, `rmtfs`, `tqftpserv`, `hexagonrpcd`, `pd-mapper` from linux-msm. |

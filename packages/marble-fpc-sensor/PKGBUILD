@@ -15,7 +15,7 @@
 
 pkgname=marble-fpc-sensor
 pkgver=0.2
-pkgrel=1
+pkgrel=2
 pkgdesc="FPC 1540 fingerprint sensor backend for Xiaomi Marble (QTEE helper + fprintd integration)"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
@@ -25,6 +25,7 @@ makedepends=('gcc' 'binutils' 'linux-api-headers')
 optdepends=('fprintd: system-wide fingerprint authentication via fprintd')
 provides=('marble-fpc-test=0.2')
 replaces=('marble-fpc-test')
+backup=('etc/modprobe.d/disable-fpc1540.conf')
 source=(
     "https://github.com/qualcomm/minkipc/archive/ce145804d9e994e0a7913f8d224d52e84bce6608.tar.gz"
     "https://github.com/quic/quic-teec/archive/34fa8197a34a06ec0187c2958c776f3c3a6b9ec1.tar.gz"
@@ -107,4 +108,12 @@ package() {
         "$pkgdir/usr/lib/systemd/system/run-marble-fingerprint-firmware.mount"
     install -Dm 644 "${startdir}/files/systemd/50-marble-fpc.conf" \
         "$pkgdir/usr/lib/systemd/system/fprintd.service.d/50-marble-fpc.conf"
+
+    # Installed but disabled by default: blacklist the kernel driver and mask
+    # both units so enabling the sensor is an explicit opt-in.
+    install -Dm 644 "${startdir}/files/modprobe/disable-fpc1540.conf" \
+        "$pkgdir/etc/modprobe.d/disable-fpc1540.conf"
+    install -d "$pkgdir/etc/systemd/system"
+    ln -sfn /dev/null "$pkgdir/etc/systemd/system/fprintd.service"
+    ln -sfn /dev/null "$pkgdir/etc/systemd/system/run-marble-fingerprint-firmware.mount"
 }
