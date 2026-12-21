@@ -82,7 +82,7 @@ repository's license.
 
 - [Arch Linux ARM](https://archlinuxarm.org) — root filesystem and package
   set
-- [Linux (marble-7.3 tree)](https://github.com/iLtanaka/linux-marble/tree/marble-7.3),
+- [Linux (`untested` branch of the marble-7.3 tree)](https://github.com/iLtanaka/linux-marble/tree/untested),
   based on [upstream Linux](https://www.kernel.org), with the msm SoC
   support — the kernel and DTB are out of scope here, but nothing below them
   would exist without that work.
