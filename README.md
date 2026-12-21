@@ -19,6 +19,7 @@ DTB and the ESP boot entry are deliberately **out of scope** — see
 | `marble-config` | Host-specific `/etc`: SDDM (autologin written per boot), NetworkManager (MAC policy, Life APN), journald, logind, `/etc/marble/device.conf`. All files are in `backup=()`. |
 | `marble-qcom-tools` | `qrtr-ns`, `rmtfs`, `tqftpserv`, `hexagonrpcd`, `pd-mapper` from linux-msm. |
 | `marble-tools` | `marble-doctor`, boot log capture, `marble-lag-record`. Diagnostics only. |
+| `v4l2enc-vaapi` | VA-API encode backend over the Iris V4L2 stateful encoder: hardware H.264/HEVC encode for ffmpeg, GStreamer and Qt Multimedia. |
 | `mobile-config-firefox` | Mobile-friendly Firefox prefs, policies and user-agent rules (current 5.5.2 release plus the Google regional-domain search UA patch). |
 | `plasma-nm-marble` | `plasma-nm` 6.8.4 with the Wi-Fi KCM toggle-loop fix (`provides/conflicts/replaces plasma-nm`). |
 | `marble-setup` | Meta package + `marble-firstboot` (writes `wlan_mac.bin`, machine-id, EFS directory). |

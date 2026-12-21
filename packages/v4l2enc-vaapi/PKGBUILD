@@ -1,0 +1,37 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# VA-API encode driver over the Qualcomm Iris stateful V4L2 encoder.
+# Installed as /usr/lib/dri/v4l2enc_drv_video.so and symlinked as
+# msm_drv_video.so, which is the backend name libva selects for this DRM
+# device. Gives ffmpeg h264_vaapi/hevc_vaapi, GStreamer vah264enc/vah265enc
+# and Qt Multimedia hardware encoding without per-application patches.
+#
+# HEVC CBR needs the kernel Iris fix "media: qcom: iris: skip BLUR_TYPES for
+# HEVC CBR" (in test/experiments); without it use HEVC VBR.
+#
+# Upstream has no LICENSE file, so the package license is marked unknown.
+
+pkgname=v4l2enc-vaapi
+pkgver=0.1.0
+_commit=ca9b6f3f2349fb61f1a3a9054f9330753e8cc7fb
+pkgrel=1
+pkgdesc="VA-API encode driver over the Qualcomm Iris V4L2 encoder"
+arch=('aarch64')
+url="https://github.com/iLtanaka/v4l2enc-vaapi"
+license=('unknown')
+depends=('glibc' 'libva')
+makedepends=('gcc' 'meson' 'ninja' 'pkgconf')
+source=("$pkgname-$_commit.tar.gz::https://github.com/iLtanaka/v4l2enc-vaapi/archive/$_commit.tar.gz")
+sha256sums=('4f269bc1990428f4a51aef7cfd0ea2a62f82ba01b5c6f318b2b5eef4fe7665a7')
+
+build() {
+    cd "$srcdir/$pkgname-$_commit"
+    meson setup build --prefix=/usr --libdir=lib --buildtype=plain
+    meson compile -C build
+}
+
+package() {
+    cd "$srcdir/$pkgname-$_commit"
+    meson install -C build --destdir "$pkgdir"
+    ln -s v4l2enc_drv_video.so "$pkgdir/usr/lib/dri/msm_drv_video.so"
+}

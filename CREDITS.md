@@ -44,6 +44,12 @@ All from the [linux-msm](https://github.com/linux-msm) organisation, built by
 - [hexagonrpc](https://github.com/linux-msm/hexagonrpc) — FastRPC daemons and
   `libhexagonrpc`
 
+## Video encode
+
+- **[iLtanaka/v4l2enc-vaapi](https://github.com/iLtanaka/v4l2enc-vaapi)** —
+  VA-API encode driver over the V4L2 stateful encoder (Qualcomm Iris),
+  packaged here as `v4l2enc-vaapi`.
+
 ## Firmware
 
 `firmware-xiaomi-marble` repackages blobs taken from the phone's own
