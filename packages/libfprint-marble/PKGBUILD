@@ -1,11 +1,13 @@
 # Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
-# libfprint 1.94.100 with the Xiaomi marble FPC 1540 backend (marble_fpc).
+# libfprint 1.95.1+tod1 with the Xiaomi marble FPC 1540 backend (marble_fpc).
 #
 # The backend drives the sensor through /usr/libexec/marble-fpc-sensor, which
-# owns the QTEE session and loads the signed fpcmar TA from modem_a. The patch
-# is ported to 1.94.100 from GhfunNiHe/marble-deb-packages and also teaches
-# libfprint about platform-device udev subtypes ("fingerprint-fpc").
+# owns the QTEE session and loads the signed fpcmar TA from modem_a. The
+# patches are taken from GhfunNiHe/marble-deb-packages: marble_fpc also
+# teaches libfprint about platform-device udev subtypes ("fingerprint-fpc"),
+# and build-without-tod.patch allows building with the TOD library disabled.
+# The source is the 1.95.1+tod1 orig tarball from Ubuntu resolute.
 #
 # A different pkgname is required: [extra] precedes [marble] in pacman.conf,
 # so a same-named package here could never replace Arch's libfprint. This
@@ -13,7 +15,7 @@
 # libfprint-2.so=2 ABI fprintd links against.
 
 pkgname=libfprint-marble
-pkgver=1.94.100
+pkgver=1.95.1+tod1
 pkgrel=1
 pkgdesc="Library for fingerprint readers (with Xiaomi Marble FPC 1540 driver)"
 url="https://fprint.freedesktop.org/"
@@ -28,16 +30,19 @@ provides=("libfprint=$pkgver" 'libfprint-2.so=2-64')
 conflicts=('libfprint')
 replaces=('libfprint')
 source=(
-    "https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v$pkgver/libfprint-v$pkgver.tar.gz"
+    "https://archive.ubuntu.com/ubuntu/pool/main/libf/libfprint/libfprint_$pkgver.orig.tar.bz2"
     'marble-fpc-platform-reader.patch'
+    'build-without-tod.patch'
 )
 sha256sums=(
-    'edc90e02f330a7595ceaf37f2c6ec32ed43541347fe936d3273b0bb2524fd19c'
-    '3a19a54912a716c21076f80021ef9d703d63516a3f2b9191657efff78fc6ddcc'
+    'b04c55ce1b1f0bcf97ca6e9e3dfbcad931ac2e8f87c29548c93d1aa69d9f6c60'
+    '4f2be750c1bb2a1b20891c2a9b63ac336c4f4f0b44a63ec05e7fa128c36d38ae'
+    '0fce9a6a6358cdbb9e177e8e3deb6a3114387b01078feab674fb7e17540a0008'
 )
 
 prepare() {
     cd "libfprint-v$pkgver"
+    patch -Np1 -i "$srcdir/build-without-tod.patch"
     patch -Np1 -i "$srcdir/marble-fpc-platform-reader.patch"
 }
 
@@ -51,7 +56,8 @@ build() {
         -Dintrospection=false \
         -Ddoc=false \
         -Dinstalled-tests=false \
-        -Dgtk-examples=false
+        -Dgtk-examples=false \
+        -Dtod=false
     meson compile -C build
 }
 

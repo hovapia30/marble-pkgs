@@ -1,6 +1,6 @@
 diff -ruN a/libfprint/drivers/marble_fpc.c b/libfprint/drivers/marble_fpc.c
---- a/libfprint/drivers/marble_fpc.c	1970-01-01 03:00:00.000000000 +0300
-+++ b/libfprint/drivers/marble_fpc.c	2026-12-20 13:15:13.721906695 +0300
+--- a/libfprint/drivers/marble_fpc.c	1970-01-01 08:00:00.000000000 +0800
++++ b/libfprint/drivers/marble_fpc.c	2026-12-11 21:32:57.701503084 +0800
 @@ -0,0 +1,313 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/* Side-mounted FPC 1540 on Xiaomi marble. The backend owns the QTEE session. */
@@ -316,9 +316,9 @@ diff -ruN a/libfprint/drivers/marble_fpc.c b/libfprint/drivers/marble_fpc.c
 +  device->enroll = enroll;
 +}
 diff -ruN a/libfprint/fp-context.c b/libfprint/fp-context.c
---- a/libfprint/fp-context.c	2026-07-26 01:36:25.000000000 +0300
-+++ b/libfprint/fp-context.c	2026-12-20 13:15:13.721906695 +0300
-@@ -493,6 +493,15 @@
+--- a/libfprint/fp-context.c	2026-03-10 17:45:11.000000000 +0800
++++ b/libfprint/fp-context.c	2026-12-11 21:32:57.698169750 +0800
+@@ -504,6 +504,15 @@
          for (entry = cls->id_table; entry->udev_types; entry++)
            {
              GList *matched_spidev = NULL, *matched_hidraw = NULL;
@@ -334,7 +334,7 @@ diff -ruN a/libfprint/fp-context.c b/libfprint/fp-context.c
  
              if (entry->udev_types & FPI_DEVICE_UDEV_SUBTYPE_SPIDEV)
                {
-@@ -537,6 +546,7 @@
+@@ -548,6 +557,7 @@
                                          async_device_init_done_cb,
                                          context,
                                          "fpi-driver-data", entry->driver_data,
@@ -343,8 +343,8 @@ diff -ruN a/libfprint/fp-context.c b/libfprint/fp-context.c
                                          "fpi-udev-data-hidraw", (matched_hidraw ? g_udev_device_get_device_file (matched_hidraw->data) : NULL),
                                          NULL);
 diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
---- a/libfprint/fp-device.c	2026-07-26 01:36:25.000000000 +0300
-+++ b/libfprint/fp-device.c	2026-12-20 13:15:13.721906695 +0300
+--- a/libfprint/fp-device.c	2026-03-10 17:45:11.000000000 +0800
++++ b/libfprint/fp-device.c	2026-12-11 21:32:57.701503084 +0800
 @@ -53,6 +53,7 @@
    PROP_FPI_USB_DEVICE,
    PROP_FPI_UDEV_DATA_SPIDEV,
@@ -353,7 +353,7 @@ diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
    PROP_FPI_DRIVER_DATA,
    N_PROPS
  };
-@@ -168,7 +169,12 @@
+@@ -165,7 +166,12 @@
    FpDeviceClass *cls = FP_DEVICE_GET_CLASS (self);
    FpDevicePrivate *priv = fp_device_get_instance_private (self);
  
@@ -367,7 +367,7 @@ diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
  
    priv->type = cls->type;
    if (cls->nr_enroll_stages)
-@@ -237,6 +243,7 @@
+@@ -234,6 +240,7 @@
    g_clear_pointer (&priv->virtual_env, g_free);
    g_clear_pointer (&priv->udev_data.spidev_path, g_free);
    g_clear_pointer (&priv->udev_data.hidraw_path, g_free);
@@ -375,7 +375,7 @@ diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
  
    G_OBJECT_CLASS (fp_device_parent_class)->finalize (object);
  }
-@@ -307,6 +314,13 @@
+@@ -304,6 +311,13 @@
          g_value_set_string (value, NULL);
        break;
  
@@ -389,7 +389,7 @@ diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
      default:
        G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
      }
-@@ -353,6 +367,13 @@
+@@ -350,6 +364,13 @@
          g_assert (g_value_get_string (value) == NULL);
        break;
  
@@ -403,7 +403,7 @@ diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
      case PROP_FPI_DRIVER_DATA:
        priv->driver_data = g_value_get_uint64 (value);
        break;
-@@ -584,6 +605,19 @@
+@@ -581,6 +602,19 @@
                           NULL,
                           G_PARAM_STATIC_STRINGS | G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY);
  
@@ -424,8 +424,8 @@ diff -ruN a/libfprint/fp-device.c b/libfprint/fp-device.c
     * FpDevice::fpi-driver-data: (skip)
     *
 diff -ruN a/libfprint/fp-device-private.h b/libfprint/fp-device-private.h
---- a/libfprint/fp-device-private.h	2026-07-26 01:36:25.000000000 +0300
-+++ b/libfprint/fp-device-private.h	2026-12-20 13:15:13.721906695 +0300
+--- a/libfprint/fp-device-private.h	2026-03-10 17:45:11.000000000 +0800
++++ b/libfprint/fp-device-private.h	2026-12-11 21:32:57.698169750 +0800
 @@ -49,6 +49,7 @@
    {
      gchar *spidev_path;
@@ -435,9 +435,9 @@ diff -ruN a/libfprint/fp-device-private.h b/libfprint/fp-device-private.h
  
    gboolean        is_removed;
 diff -ruN a/libfprint/fpi-device.c b/libfprint/fpi-device.c
---- a/libfprint/fpi-device.c	2026-07-26 01:36:25.000000000 +0300
-+++ b/libfprint/fpi-device.c	2026-12-20 13:15:13.725906695 +0300
-@@ -503,7 +503,7 @@
+--- a/libfprint/fpi-device.c	2026-03-10 17:45:11.000000000 +0800
++++ b/libfprint/fpi-device.c	2026-12-11 21:32:57.701503084 +0800
+@@ -455,7 +455,7 @@
   * Get a subtype-specific hardware resource for this #FpDevice. Only permissible to call if the
   * #FpDevice is of type %FP_DEVICE_TYPE_UDEV.
   *
@@ -446,7 +446,7 @@ diff -ruN a/libfprint/fpi-device.c b/libfprint/fpi-device.c
   */
  gpointer
  fpi_device_get_udev_data (FpDevice *device, FpiDeviceUdevSubtypeFlags subtype)
-@@ -515,6 +515,9 @@
+@@ -467,6 +467,9 @@
  
    switch (subtype)
      {
@@ -457,9 +457,9 @@ diff -ruN a/libfprint/fpi-device.c b/libfprint/fpi-device.c
        return priv->udev_data.hidraw_path;
  
 diff -ruN a/libfprint/fpi-device.h b/libfprint/fpi-device.h
---- a/libfprint/fpi-device.h	2026-07-26 01:36:25.000000000 +0300
-+++ b/libfprint/fpi-device.h	2026-12-20 13:15:13.725906695 +0300
-@@ -27,6 +27,7 @@
+--- a/libfprint/fpi-device.h	2026-03-10 17:45:11.000000000 +0800
++++ b/libfprint/fpi-device.h	2026-12-11 21:32:57.698169750 +0800
+@@ -28,6 +28,7 @@
  /**
   * FpiDeviceUdevSubtypeFlags:
   * @FPI_DEVICE_UDEV_SUBTYPE_SPIDEV: The device requires an spidev node
@@ -467,7 +467,7 @@ diff -ruN a/libfprint/fpi-device.h b/libfprint/fpi-device.h
   * @FPI_DEVICE_UDEV_SUBTYPE_HIDRAW: The device requires a hidraw node
   *
   * Bitfield of required hardware resources for a udev-backed device.
-@@ -34,6 +35,7 @@
+@@ -35,6 +36,7 @@
  typedef enum {
    FPI_DEVICE_UDEV_SUBTYPE_SPIDEV = 1 << 0,
    FPI_DEVICE_UDEV_SUBTYPE_HIDRAW = 1 << 1,
@@ -475,7 +475,7 @@ diff -ruN a/libfprint/fpi-device.h b/libfprint/fpi-device.h
  } FpiDeviceUdevSubtypeFlags;
  
  /**
-@@ -66,6 +68,7 @@
+@@ -73,6 +75,7 @@
      {
        FpiDeviceUdevSubtypeFlags udev_types;
        const gchar              *spi_acpi_id;
@@ -484,49 +484,35 @@ diff -ruN a/libfprint/fpi-device.h b/libfprint/fpi-device.h
        {
          guint pid;
 diff -ruN a/libfprint/meson.build b/libfprint/meson.build
---- a/libfprint/meson.build	2026-07-26 01:36:25.000000000 +0300
-+++ b/libfprint/meson.build	2026-12-20 13:15:30.805906689 +0300
-@@ -139,6 +139,7 @@
-     'focaltech_moc' : files('drivers/focaltech_moc/focaltech_moc.c'),
-     'mafpmoc' : files('drivers/mafpmoc/mafpmoc.c'),
-     'secugen' : files('drivers/secugen.c'),
-+    'marble_fpc' : files('drivers/marble_fpc.c'),
- }
- 
- helper_sources = {
+--- a/libfprint/meson.build	2026-03-10 17:45:11.000000000 +0800
++++ b/libfprint/meson.build	2026-12-11 21:33:12.828171257 +0800
+@@ -121,6 +121,7 @@
+     'vfs0050': files('drivers/vfs0050.c'),
+     'elan': files('drivers/elan.c'),
+     'elanmoc': files('drivers/elanmoc/elanmoc.c'),
++    'marble_fpc': files('drivers/marble_fpc.c'),
+     'elanspi': files('drivers/elanspi.c'),
+     'nb1010': files('drivers/nb1010.c'),
+     'virtual_image': files('drivers/virtual-image.c'),
 diff -ruN a/meson.build b/meson.build
---- a/meson.build	2026-07-26 01:36:25.000000000 +0300
-+++ b/meson.build	2026-12-20 13:15:30.801906689 +0300
-@@ -148,6 +148,9 @@
-     'mafpmoc': {},
-     'secugen': {},
- 
-+    # FPC 1540 via QTEE on Xiaomi marble (aarch64 only)
-+    'marble_fpc': { 'helper': ['udev'], 'optional': true },
-+
-     # SPI driver (non-optional if SPI is available)
-     'elanspi': { 'spi': true, 'helper': ['udev'], 'optional': not have_spi },
- 
-@@ -168,6 +171,10 @@
-     endif
- endforeach
+--- a/meson.build	2026-03-10 17:45:11.000000000 +0800
++++ b/meson.build	2026-12-11 21:33:12.301504538 +0800
+@@ -149,6 +149,10 @@
+     'focaltech_moc',
+ ]
  
 +if host_machine.system() == 'linux' and host_machine.cpu_family() == 'aarch64'
-+    default_drivers += 'marble_fpc'
++    default_drivers += ['marble_fpc']
 +endif
 +
- all_drivers = default_drivers + virtual_drivers
- 
- if drivers == [ 'all' ]
-diff -ruN a/tests/meson.build b/tests/meson.build
---- a/tests/meson.build	2026-07-26 01:36:25.000000000 +0300
-+++ b/tests/meson.build	2026-12-20 13:16:21.301906670 +0300
-@@ -292,7 +292,7 @@
-         args: ['-c', 'exit 77']
-     )
- 
--    foreach driver_test: drivers_tests
-+    foreach driver_test, driver_args: drivers_tests
-         test(driver_test,
-             sh,
-             args: ['-c', 'exit 77']
+ spi_drivers = [
+     'elanspi'
+ ]
+@@ -213,6 +217,7 @@
+     'aes3500' : [ 'aeslib', 'aes3k' ],
+     'aes4000' : [ 'aeslib', 'aes3k' ],
+     'elanspi' : [ 'udev' ],
++    'marble_fpc' : [ 'udev' ],
+     'uru4000' : [ 'openssl' ],
+     'virtual_image'          : [ 'virtual' ],
+     'virtual_device'         : [ 'virtual' ],
