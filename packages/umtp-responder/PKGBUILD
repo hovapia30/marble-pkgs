@@ -1,0 +1,33 @@
+# Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
+#
+# Lightweight USB Media Transfer Protocol (MTP) responder daemon using
+# FunctionFS. The Marble gadget script (/usr/libexec/usb-gadget) creates
+# functions/ffs.mtp, mounts FunctionFS on /dev/ffs-mtp, starts umtprd before
+# binding the UDC and keeps it in marble-usb-console.service's cgroup.
+#
+# The configuration exposes the desktop user's home as "Internal storage"
+# (uid/gid 1000, hidden files filtered) and reports the battery capacity.
+
+pkgname=umtp-responder
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Lightweight USB Media Transfer Protocol (MTP) responder daemon for FunctionFS"
+arch=('aarch64')
+url="https://github.com/viveris/uMTP-Responder"
+license=('GPL-3.0-or-later')
+depends=('glibc')
+makedepends=('gcc' 'make')
+source=("https://github.com/viveris/uMTP-Responder/archive/refs/tags/umtprd-$pkgver.tar.gz")
+sha256sums=('ec615675cbd7f37762e95708ca42eb56206aaa5e1b0e29f9b784ca7e85d1fdac')
+backup=('etc/umtprd/umtprd.conf')
+
+build() {
+    cd "uMTP-Responder-umtprd-$pkgver"
+    make USE_SYSLOG=1
+}
+
+package() {
+    cd "uMTP-Responder-umtprd-$pkgver"
+    install -Dm 755 umtprd "${pkgdir}/usr/bin/umtprd"
+    install -Dm 644 "${startdir}/umtprd.conf" "${pkgdir}/etc/umtprd/umtprd.conf"
+}

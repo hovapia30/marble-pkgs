@@ -14,12 +14,13 @@
 #   NetworkManager/system-connections    Life APN (IPv4 only), USB tethering
 #   xdg/plasmakeyboardrc                 touch keyboard layout
 #   marble/device.conf                   per-device values (WLAN MAC)
+#   marble/usb-gadget.conf               USB gadget network/MTP functions
 #   marble/device.conf.example           same with placeholders
 #   sddm.conf.d                          see above
 
 pkgname=marble-config
 pkgver=2026.12.15
-pkgrel=2
+pkgrel=3
 pkgdesc="Host-specific /etc policy for Xiaomi Marble: SDDM, NetworkManager, journald, logind, MAC"
 arch=('any')
 url="https://github.com/hovapia30/marble-pkgs"

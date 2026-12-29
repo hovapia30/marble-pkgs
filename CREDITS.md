@@ -43,6 +43,8 @@ All from the [linux-msm](https://github.com/linux-msm) organisation, built by
 - [pd-mapper](https://github.com/linux-msm/pd-mapper) — protection-domain mapper
 - [hexagonrpc](https://github.com/linux-msm/hexagonrpc) — FastRPC daemons and
   `libhexagonrpc`
+- [uMTP-Responder](https://github.com/viveris/uMTP-Responder) — lightweight
+  FunctionFS MTP responder daemon (packaged here as `umtp-responder`)
 
 ## Video encode
 

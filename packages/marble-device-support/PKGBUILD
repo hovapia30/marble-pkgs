@@ -22,7 +22,7 @@
 
 pkgname=marble-device-support
 pkgver=2026.12.15
-pkgrel=5
+pkgrel=6
 pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
@@ -32,6 +32,8 @@ makedepends=('gcc' 'pkgconf')
 # marble-camera links GStreamer; it is built but stays disabled until the
 # camera work is resumed.
 depends+=('gstreamer' 'gst-plugins-base-libs')
+# usb-gadget starts umtprd for the FunctionFS MTP function.
+depends+=('umtp-responder')
 backup=()
 options=('!strip')
 

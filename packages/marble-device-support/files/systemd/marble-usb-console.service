@@ -1,14 +1,16 @@
+# /usr/lib/systemd/system/marble-usb-console.service
 [Unit]
-Description=Marble: CDC-ACM USB rescue console
-# /dev/ttyGS0 appears only after configfs has bound a UDC.
+Description=Marble: USB gadget (ACM console, network, MTP)
+# /dev/ttyGS0, usb0 and the MTP FunctionFS node appear only after configfs has bound a UDC.
 After=local-fs.target
 ConditionPathExists=/usr/libexec/usb-gadget
 
 [Service]
-Type=oneshot
-RemainAfterExit=yes
+Type=simple
 ExecStart=/usr/libexec/usb-gadget
 TimeoutStartSec=150
+Restart=always
+RestartSec=2
 
 [Install]
 WantedBy=multi-user.target

@@ -1,36 +1,58 @@
 #!/bin/sh
 # usb-gadget -- bring up the USB gadget on the USB-C port.
 #
-# Installed as /usr/libexec/usb-gadget and started by marble-usb-console.service.
+# Installed as /usr/libexec/usb-gadget and run by marble-usb-console.service.
 #
 # Functions exposed together in one composite gadget:
 #   * CDC-ACM rescue console (/dev/ttyGS0 on the phone, /dev/ttyACM* on the PC);
-#   * optional CDC-NCM or RNDIS network (usb0 on the phone) for USB tethering.
-#
-# Rescue console: connect the phone to a PC and open
-#
-#     picocom -b 115200 /dev/ttyACM0
-#
-# (the PC names the port /dev/ttyACM0 or /dev/ttyACM1, see dmesg there).
-# On the phone the port is /dev/ttyGS0, where the agetty-ttyGS0 service runs a
-# login. With CONFIG_U_SERIAL_CONSOLE and console=ttyGS0,115200 on the kernel
-# cmdline the kernel log is printed to the same port as well.
+#   * optional CDC-NCM or RNDIS network (usb0 on the phone) for USB tethering;
+#   * MTP responder through FunctionFS (/dev/ffs-mtp) when USB_GADGET_MTP=1.
 #
 # Tunables (optionally in /etc/marble/usb-gadget.conf):
 #   USB_GADGET_NAME, USB_GADGET_PRODUCT, USB_GADGET_UDC_TIMEOUT,
-#   USB_GADGET_NET=ncm|rndis|none.
+#   USB_GADGET_NET=ncm|rndis|none, USB_GADGET_MTP=1|0.
 set -eu
 
 [ -r /etc/marble/usb-gadget.conf ] && . /etc/marble/usb-gadget.conf
 
 NAME=${USB_GADGET_NAME:-marble}
-PRODUCT=${USB_GADGET_PRODUCT:-Marble rescue console}
+PRODUCT=${USB_GADGET_PRODUCT:-Marble}
 CONFIGFS=${USB_GADGET_CONFIGFS:-/sys/kernel/config}
 TIMEOUT=${USB_GADGET_UDC_TIMEOUT:-90}
 NET=${USB_GADGET_NET:-ncm}
+MTP=${USB_GADGET_MTP:-1}
+UMTPRD=${UMTPRD:-/usr/bin/umtprd}
+UMTPRD_CONF=${UMTPRD_CONF:-/etc/umtprd/umtprd.conf}
+FFS_DIR=${USB_GADGET_FFS_DIR:-/dev/ffs-mtp}
 G=$CONFIGFS/usb_gadget/$NAME
+umtprd_pid=
 
 log() { printf '[usb-gadget] %s\n' "$*"; }
+
+cleanup() {
+	if [ -d "$G" ] && [ -s "$G/UDC" ]; then
+		echo "" > "$G/UDC" 2>/dev/null || true
+	fi
+	if [ -n "$umtprd_pid" ]; then
+		kill "$umtprd_pid" 2>/dev/null || true
+		wait "$umtprd_pid" 2>/dev/null || true
+		umtprd_pid=
+	fi
+	if mountpoint -q "$FFS_DIR" 2>/dev/null; then
+		umount "$FFS_DIR" 2>/dev/null || true
+	fi
+	rmdir "$FFS_DIR" 2>/dev/null || true
+	if [ -d "$G" ]; then
+		for l in "$G"/configs/*/*; do
+			if [ -L "$l" ]; then rm -f "$l"; fi
+		done
+		for f in "$G"/functions/*; do
+			if [ -d "$f" ]; then rmdir "$f" 2>/dev/null || true; fi
+		done
+		find "$G" -type l -delete 2>/dev/null || true
+		find "$G" -depth -type d -exec rmdir {} + 2>/dev/null || true
+	fi
+}
 
 if ! mountpoint -q "$CONFIGFS"; then
 	mkdir -p "$CONFIGFS"
@@ -52,54 +74,93 @@ if [ -z "$UDC" ]; then
 	exit 1
 fi
 
-if [ ! -d "$G" ]; then
-	log "creating gadget $NAME (UDC $UDC)"
-	mkdir -p "$G"
-	echo 0x1d6b > "$G/idVendor"	# Linux Foundation
-	echo 0x0104 > "$G/idProduct"	# Multifunction Composite Gadget
-	echo 0x0100 > "$G/bcdDevice"
-	echo 0x0200 > "$G/bcdUSB"
+# Start from a clean gadget so a package upgrade or config change takes effect
+# even if an older instance was already bound.
+cleanup
+trap cleanup EXIT
+trap 'exit 0' INT TERM
 
-	mkdir -p "$G/strings/0x409"
-	hostname=$(cat /etc/hostname 2>/dev/null || true)
-	echo "${hostname:-marble}" > "$G/strings/0x409/serialnumber"
-	echo "Xiaomi" > "$G/strings/0x409/manufacturer"
-	echo "$PRODUCT" > "$G/strings/0x409/product"
+log "creating gadget $NAME (UDC $UDC)"
+mkdir -p "$G"
+echo 0x1d6b > "$G/idVendor"	# Linux Foundation
+echo 0x0104 > "$G/idProduct"	# Multifunction Composite Gadget
+echo 0x0100 > "$G/bcdDevice"
+echo 0x0200 > "$G/bcdUSB"
 
-	mkdir -p "$G/configs/c.1/strings/0x409"
-	echo "ACM serial + network" > "$G/configs/c.1/strings/0x409/configuration"
-	echo 250 > "$G/configs/c.1/MaxPower"
+mkdir -p "$G/strings/0x409"
+hostname=$(cat /etc/hostname 2>/dev/null || true)
+echo "${hostname:-marble}" > "$G/strings/0x409/serialnumber"
+echo "Xiaomi" > "$G/strings/0x409/manufacturer"
+echo "$PRODUCT" > "$G/strings/0x409/product"
 
-	mkdir -p "$G/functions/acm.usb0"
-	ln -s "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
+mkdir -p "$G/configs/c.1/strings/0x409"
+echo "ACM serial + network + MTP" > "$G/configs/c.1/strings/0x409/configuration"
+echo 250 > "$G/configs/c.1/MaxPower"
 
-	# u_ether gether_set_ifname() requires a %d pattern.
-	case "$NET" in
-	ncm)
-		mkdir -p "$G/functions/ncm.usb0"
-		echo usb%d > "$G/functions/ncm.usb0/ifname"
-		echo 02:6d:61:72:62:6c > "$G/functions/ncm.usb0/dev_addr"
-		echo 02:6d:61:72:62:6d > "$G/functions/ncm.usb0/host_addr"
-		ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0"
-		;;
-	rndis)
-		mkdir -p "$G/functions/rndis.usb0"
-		echo usb%d > "$G/functions/rndis.usb0/ifname"
-		echo 02:6d:61:72:62:6c > "$G/functions/rndis.usb0/dev_addr"
-		ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
-		;;
-	none)
-		;;
-	*)
-		log "unknown USB_GADGET_NET=$NET"
+mkdir -p "$G/functions/acm.usb0"
+ln -s "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
+
+# u_ether gether_set_ifname() requires a %d pattern.
+case "$NET" in
+ncm)
+	mkdir -p "$G/functions/ncm.usb0"
+	echo usb%d > "$G/functions/ncm.usb0/ifname"
+	echo 02:6d:61:72:62:6c > "$G/functions/ncm.usb0/dev_addr"
+	echo 02:6d:61:72:62:6d > "$G/functions/ncm.usb0/host_addr"
+	ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0"
+	;;
+rndis)
+	mkdir -p "$G/functions/rndis.usb0"
+	echo usb%d > "$G/functions/rndis.usb0/ifname"
+	echo 02:6d:61:72:62:6c > "$G/functions/rndis.usb0/dev_addr"
+	ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
+	;;
+none)
+	;;
+*)
+	log "unknown USB_GADGET_NET=$NET"
+	exit 1
+	;;
+esac
+
+if [ "$MTP" = 1 ]; then
+	if [ ! -x "$UMTPRD" ]; then
+		log "MTP enabled but $UMTPRD is not executable"
 		exit 1
-		;;
-	esac
+	fi
+	# The configfs function must exist before functionfs is mounted for it.
+	mkdir -p "$G/functions/ffs.mtp"
+	ln -s "$G/functions/ffs.mtp" "$G/configs/c.1/ffs.mtp"
+	mkdir -p "$FFS_DIR"
+	mount -t functionfs mtp "$FFS_DIR"
+	log "starting $UMTPRD"
+	"$UMTPRD" -conf "$UMTPRD_CONF" &
+	umtprd_pid=$!
+	i=0
+	while [ ! -e "$FFS_DIR/ep1" ]; do
+		if ! kill -0 "$umtprd_pid" 2>/dev/null; then
+			log "$UMTPRD exited before installing FunctionFS descriptors"
+			wait "$umtprd_pid" || true
+			umtprd_pid=
+			exit 1
+		fi
+		i=$((i + 1))
+		if [ "$i" -ge 50 ]; then
+			log "$UMTPRD did not install FunctionFS descriptors"
+			exit 1
+		fi
+		sleep 0.1
+	done
 fi
 
-if [ "$(cat "$G/UDC" 2>/dev/null || true)" = "$UDC" ]; then
-	log "already bound to $UDC"
+echo "$UDC" > "$G/UDC"
+log "bound to $UDC"
+
+if [ "$MTP" = 1 ]; then
+	# Stay in the foreground so systemd tracks the responder and stops it
+	# before the next start tears the gadget down.
+	wait "$umtprd_pid" || true
+	umtprd_pid=
 else
-	echo "$UDC" > "$G/UDC"
-	log "bound to $UDC"
+	sleep infinity
 fi
