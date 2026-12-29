@@ -22,7 +22,7 @@ other people. This file lists where that work comes from.
   ianchb's Xiaomi Sheng FPC1553 project, Apache-2.0), the `marble_fpc`
   libfprint driver and the `fprintd`/`modem_a` systemd integration. The
   Arch packages `marble-fpc-sensor` and `libfprint-marble` repackage that
-  work and port the libfprint patch to 1.94.100.
+  work against libfprint 1.95.1+tod1.
 - **[libfprint](https://gitlab.freedesktop.org/libfprint/libfprint)** and
   **[fprintd](https://gitlab.freedesktop.org/libfprint/fprintd)** — stock
   fingerprint daemon/stack (fprintd comes from the Arch repositories).
