@@ -1,11 +1,15 @@
 # Maintainer: hovapia30 <hovapia30@users.noreply.github.com>
 #
-# plasma-nm 6.8.4 with the Wi-Fi KCM toggle-loop fix. The QML switch in
-# kcm_wifi_mobile (and the connection-notifications switch in MorePage)
-# restored its checked binding from inside onCheckedChanged, which made
-# NetworkManager flip WirelessEnabled off/on endlessly after turning Wi-Fi
-# off. Switching to onToggled and updating the binding on the model's change
-# signal fixes it; the fix is not in upstream 6.8.4 yet.
+# plasma-nm 6.8.4 with the Wi-Fi KCM toggle-loop fix and the redundant
+# GSM SIM PIN secret-dialog fix. The QML switch in kcm_wifi_mobile (and the
+# connection-notifications switch in MorePage) restored its checked binding
+# from inside onCheckedChanged, which made NetworkManager flip WirelessEnabled
+# off/on endlessly after turning Wi-Fi off. Switching to onToggled and updating
+# the binding on the model's change signal fixes it; the fix is not in upstream
+# 6.8.4 yet. When the SIM is locked, NetworkManager requests GSM secrets
+# through the secret agent while ModemMonitor also shows its SIM PIN dialog;
+# the second patch skips the redundant secret-agent dialog whenever gsm.pin is
+# among the required secrets.
 #
 # A different pkgname is required: [extra] precedes [marble] in pacman.conf,
 # so a same-named package here could never replace Arch's plasma-nm. This
@@ -14,8 +18,8 @@
 pkgname=plasma-nm-marble
 pkgver=6.8.4
 _dirver=$(echo "$pkgver" | cut -d. -f1-3)
-pkgrel=1
-pkgdesc="Plasma applet written in QML for managing network connections (Wi-Fi KCM fix)"
+pkgrel=2
+pkgdesc="Plasma applet written in QML for managing network connections (Wi-Fi KCM and SIM PIN fixes)"
 arch=('aarch64')
 url="https://kde.org/plasma-desktop/"
 license=('GPL-2.0-or-later')
@@ -40,13 +44,16 @@ replaces=('plasma-nm')
 source=(
     "https://download.kde.org/stable/plasma/$_dirver/plasma-nm-$pkgver.tar.xz"
     'fix-wifi-kcm-toggle-loop.patch'
+    'fix-gsm-pin-duplicate.patch'
 )
 sha256sums=('74111ea898fa1fc5f72c895f22a261d1c8c2a4990ba6b4991be7458258570ced'
-            '0c608865fc10459a43051feb64e7dd943b01c35bccc0f605f03250ed72daa015')
+            '0c608865fc10459a43051feb64e7dd943b01c35bccc0f605f03250ed72daa015'
+            '236d2a903100e1d0f925f4c2b46ab2cbbdfae7598b9b03c78af8c5a8f050a203')
 
 prepare() {
     cd "plasma-nm-$pkgver"
     patch -Np1 -i "$srcdir/fix-wifi-kcm-toggle-loop.patch"
+    patch -Np1 -i "$srcdir/fix-gsm-pin-duplicate.patch"
 }
 
 build() {
