@@ -22,7 +22,7 @@
 
 pkgname=marble-device-support
 pkgver=2026.12.15
-pkgrel=4
+pkgrel=5
 pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
@@ -111,7 +111,8 @@ package() {
     for r in 10-fastrpc.rules 60-marble-storage.rules 61-marble-gpu.rules \
              72-marble-camera.rules 73-marble-feedbackd.rules \
              79-marble-ssc-accel.rules 80-marble-bluetooth.rules \
-             81-libssc-xiaomi-marble.rules 90-marble-internal-storage.rules; do
+             81-libssc-xiaomi-marble.rules 86-marble-usb-gadget.rules \
+             90-marble-internal-storage.rules; do
         install -Dm 644 "udev/$r" "${pkgdir}/usr/lib/udev/rules.d/$r"
     done
     install -Dm 644 udev/hwdb.d/61-marble-touchscreen.hwdb \

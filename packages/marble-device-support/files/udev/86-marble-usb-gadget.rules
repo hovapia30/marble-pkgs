@@ -1,0 +1,4 @@
+# Let NetworkManager manage the Marble USB gadget network function (usb0).
+# 85-nm-unmanaged.rules marks all DEVTYPE=gadget interfaces unmanaged; the
+# marble-usb-tether profile configures usb0 with ipv4.method=shared instead.
+SUBSYSTEM=="net", ENV{DEVTYPE}=="gadget", ENV{INTERFACE}=="usb*", ENV{NM_UNMANAGED}="0"

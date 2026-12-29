@@ -11,7 +11,7 @@
 #   systemd/logind.conf.d                powerkey behaviour
 #   systemd/journald.conf.d              persistent journal, 512M cap
 #   NetworkManager/conf.d                no MAC randomisation, cloned=preserve
-#   NetworkManager/system-connections    Life APN (IPv4 only, no credentials)
+#   NetworkManager/system-connections    Life APN (IPv4 only), USB tethering
 #   xdg/plasmakeyboardrc                 touch keyboard layout
 #   marble/device.conf                   per-device values (WLAN MAC)
 #   marble/device.conf.example           same with placeholders
@@ -19,7 +19,7 @@
 
 pkgname=marble-config
 pkgver=2026.12.15
-pkgrel=1
+pkgrel=2
 pkgdesc="Host-specific /etc policy for Xiaomi Marble: SDDM, NetworkManager, journald, logind, MAC"
 arch=('any')
 url="https://github.com/hovapia30/marble-pkgs"
@@ -34,12 +34,15 @@ backup=(
     etc/systemd/journald.conf.d/90-marble.conf
     etc/NetworkManager/conf.d/90-marble-wifi.conf
     etc/NetworkManager/system-connections/life.nmconnection
+    etc/NetworkManager/system-connections/marble-usb-tether.nmconnection
     etc/xdg/plasmakeyboardrc
     etc/marble/device.conf
+    etc/marble/usb-gadget.conf
 )
 
 package() {
     install -d "${pkgdir}"
     cp -a "${startdir}/files/etc" "${pkgdir}/"
-    chmod 600 "${pkgdir}/etc/NetworkManager/system-connections/life.nmconnection"
+    chmod 600 "${pkgdir}/etc/NetworkManager/system-connections/life.nmconnection" \
+        "${pkgdir}/etc/NetworkManager/system-connections/marble-usb-tether.nmconnection"
 }

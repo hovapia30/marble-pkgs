@@ -1,7 +1,11 @@
 #!/bin/sh
-# usb-gadget -- bring up a CDC-ACM serial gadget on the USB-C port.
+# usb-gadget -- bring up the USB gadget on the USB-C port.
 #
 # Installed as /usr/libexec/usb-gadget and started by marble-usb-console.service.
+#
+# Functions exposed together in one composite gadget:
+#   * CDC-ACM rescue console (/dev/ttyGS0 on the phone, /dev/ttyACM* on the PC);
+#   * optional CDC-NCM or RNDIS network (usb0 on the phone) for USB tethering.
 #
 # Rescue console: connect the phone to a PC and open
 #
@@ -12,13 +16,18 @@
 # login. With CONFIG_U_SERIAL_CONSOLE and console=ttyGS0,115200 on the kernel
 # cmdline the kernel log is printed to the same port as well.
 #
-# Tunables: USB_GADGET_NAME, USB_GADGET_PRODUCT, USB_GADGET_UDC_TIMEOUT.
+# Tunables (optionally in /etc/marble/usb-gadget.conf):
+#   USB_GADGET_NAME, USB_GADGET_PRODUCT, USB_GADGET_UDC_TIMEOUT,
+#   USB_GADGET_NET=ncm|rndis|none.
 set -eu
+
+[ -r /etc/marble/usb-gadget.conf ] && . /etc/marble/usb-gadget.conf
 
 NAME=${USB_GADGET_NAME:-marble}
 PRODUCT=${USB_GADGET_PRODUCT:-Marble rescue console}
 CONFIGFS=${USB_GADGET_CONFIGFS:-/sys/kernel/config}
 TIMEOUT=${USB_GADGET_UDC_TIMEOUT:-90}
+NET=${USB_GADGET_NET:-ncm}
 G=$CONFIGFS/usb_gadget/$NAME
 
 log() { printf '[usb-gadget] %s\n' "$*"; }
@@ -58,11 +67,34 @@ if [ ! -d "$G" ]; then
 	echo "$PRODUCT" > "$G/strings/0x409/product"
 
 	mkdir -p "$G/configs/c.1/strings/0x409"
-	echo "ACM serial" > "$G/configs/c.1/strings/0x409/configuration"
+	echo "ACM serial + network" > "$G/configs/c.1/strings/0x409/configuration"
 	echo 250 > "$G/configs/c.1/MaxPower"
 
 	mkdir -p "$G/functions/acm.usb0"
 	ln -s "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
+
+	# u_ether gether_set_ifname() requires a %d pattern.
+	case "$NET" in
+	ncm)
+		mkdir -p "$G/functions/ncm.usb0"
+		echo usb%d > "$G/functions/ncm.usb0/ifname"
+		echo 02:6d:61:72:62:6c > "$G/functions/ncm.usb0/dev_addr"
+		echo 02:6d:61:72:62:6d > "$G/functions/ncm.usb0/host_addr"
+		ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0"
+		;;
+	rndis)
+		mkdir -p "$G/functions/rndis.usb0"
+		echo usb%d > "$G/functions/rndis.usb0/ifname"
+		echo 02:6d:61:72:62:6c > "$G/functions/rndis.usb0/dev_addr"
+		ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
+		;;
+	none)
+		;;
+	*)
+		log "unknown USB_GADGET_NET=$NET"
+		exit 1
+		;;
+	esac
 fi
 
 if [ "$(cat "$G/UDC" 2>/dev/null || true)" = "$UDC" ]; then

@@ -1,0 +1,14 @@
+[connection]
+id=marble-usb-tether
+uuid=6b8c7c4e-2f1a-4a13-9d6d-6d6172626c65
+type=ethernet
+interface-name=usb0
+autoconnect=true
+autoconnect-priority=100
+autoconnect-retries=0
+
+[ipv4]
+method=shared
+
+[ipv6]
+method=ignore
