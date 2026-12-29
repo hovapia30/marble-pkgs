@@ -14,7 +14,7 @@ This repository installs the rootfs only. Everything below must exist before
 
 ## Kernel
 
-- Locally built `7.3.7+`, modules in `/usr/lib/modules/7.3.7+`.
+- Locally built `7.4.0-ambigous+`, modules in `/usr/lib/modules/7.4.0-ambigous+`.
 - Required options: `CONFIG_SECURITY_LANDLOCK=y`,
   `CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y`.
 - No initramfs: the root filesystem is mounted by PARTUUID.
@@ -22,8 +22,8 @@ This repository installs the rootfs only. Everything below must exist before
 ## extlinux
 
 ```text
-label arch73
-    menu label Arch Linux ARM (7.3)
+label arch74
+    menu label Arch Linux ARM (7.4)
     kernel /vmlinuz
     fdt /sm8475-xiaomi-marble.dtb
     append root=PARTUUID=<ROOT-PARTUUID> rootfstype=ext4 rootwait rw console=tty0 console=ttyGS0,115200 console=ttyMSM0,115200n8 earlycon printk.devkmsg=on pstore.compress=none log_buf_len=2M msm_geni_serial.con_enabled=0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused fw_devlink=permissive pcie_aspm=off panic=10 loglevel=4
