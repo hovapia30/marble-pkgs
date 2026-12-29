@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Marble USB mode manager.
+
+Keeps the USB gadget in charging-only mode until the user explicitly picks
+MTP / USB tethering / both from the notification.  On cable removal and on a
+new connection the data functions are disabled again before the host can
+enumerate them.
+"""
+import grp
+import json
+import os
+import select
+import signal
+import socket
+import subprocess
+import sys
+
+MODE_FILE = os.environ.get("MARBLE_USB_MODE_FILE", "/run/marble/usb-mode")
+SOCKET_PATH = os.environ.get("MARBLE_USBD_SOCKET", "/run/marble/usb-mode.sock")
+PSY = os.environ.get("MARBLE_USB_PSY_DIR",
+                     "/sys/class/power_supply/qcom-battmgr-usb")
+UCSI = os.environ.get(
+    "MARBLE_USB_UCSI_DIR",
+    "/sys/class/power_supply/ucsi-source-psy-pmic_glink.ucsi.01")
+SERVICE = os.environ.get("MARBLE_USB_SERVICE", "marble-usb-console.service")
+MODES = ("charging", "mtp", "net", "combo")
+
+running = True
+current_mode = "charging"
+server = None
+
+
+def read_file(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def usb_online():
+    return (read_file(PSY + "/online") == "1" or
+            read_file(UCSI + "/online") == "1")
+
+
+def usb_type():
+    for token in read_file(PSY + "/usb_type").split():
+        if token.startswith("[") and token.endswith("]"):
+            return token[1:-1]
+    return ""
+
+
+def write_mode(mode):
+    directory = os.path.dirname(MODE_FILE) or "."
+    os.makedirs(directory, exist_ok=True)
+    tmp = MODE_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(mode + "\n")
+    os.replace(tmp, MODE_FILE)
+    try:
+        os.chmod(MODE_FILE, 0o644)
+    except OSError:
+        pass
+
+
+def restart_gadget():
+    try:
+        subprocess.run(["systemctl", "try-restart", SERVICE],
+                       stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL,
+                       timeout=20, check=False)
+    except Exception as exc:  # noqa: BLE001 - daemon must stay alive
+        print("marble-usbd: restart failed: %s" % exc,
+              file=sys.stderr, flush=True)
+
+
+def apply_mode(mode):
+    global current_mode
+    if mode not in MODES:
+        raise ValueError("unknown mode %r" % mode)
+    changed = mode != current_mode
+    write_mode(mode)
+    current_mode = mode
+    if changed:
+        restart_gadget()
+
+
+def status():
+    return {
+        "online": usb_online(),
+        "mode": current_mode,
+        "usb_type": usb_type(),
+    }
+
+
+def handle_client(conn):
+    try:
+        conn.settimeout(2.0)
+        stream = conn.makefile("rwb")
+        raw = stream.readline(128)
+        line = raw.decode("utf-8", "replace").strip()
+        if line == "status":
+            response = status()
+            response["ok"] = True
+        elif line.startswith("set "):
+            mode = line.split(None, 1)[1]
+            if mode not in MODES:
+                response = {"ok": False, "error": "unknown mode"}
+            elif not usb_online():
+                response = {"ok": False, "error": "usb not connected"}
+            else:
+                apply_mode(mode)
+                response = status()
+                response["ok"] = True
+        else:
+            response = {"ok": False, "error": "bad request"}
+        stream.write((json.dumps(response) + "\n").encode("utf-8"))
+        stream.flush()
+    except Exception as exc:  # noqa: BLE001
+        print("marble-usbd: client error: %s" % exc,
+              file=sys.stderr, flush=True)
+    finally:
+        try:
+            conn.close()
+        except OSError:
+            pass
+
+
+def stop(_signum, _frame):
+    global running
+    running = False
+
+
+def main():
+    global server
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    os.makedirs(os.path.dirname(MODE_FILE) or ".", exist_ok=True)
+    # Never trust a runtime mode file from a previous boot/run.
+    write_mode("charging")
+    restart_gadget()
+
+    sock_dir = os.path.dirname(SOCKET_PATH) or "."
+    os.makedirs(sock_dir, exist_ok=True)
+    try:
+        os.unlink(SOCKET_PATH)
+    except FileNotFoundError:
+        pass
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(SOCKET_PATH)
+    os.chmod(SOCKET_PATH, 0o660)
+    try:
+        os.chown(SOCKET_PATH, 0, grp.getgrnam("alarm").gr_gid)
+    except (KeyError, PermissionError):
+        os.chmod(SOCKET_PATH, 0o666)
+    server.listen(8)
+    server.setblocking(False)
+
+    last_online = usb_online()
+    print("marble-usbd: ready (online=%s mode=%s type=%s)" %
+          (last_online, current_mode, usb_type()), flush=True)
+
+    while running:
+        try:
+            readable, _, _ = select.select([server], [], [], 0.4)
+        except InterruptedError:
+            continue
+        if server in readable:
+            while True:
+                try:
+                    conn, _ = server.accept()
+                except BlockingIOError:
+                    break
+                handle_client(conn)
+
+        now_online = usb_online()
+        if now_online != last_online:
+            # New connection or unplug: data functions must be off.
+            if current_mode != "charging":
+                apply_mode("charging")
+            last_online = now_online
+            print("marble-usbd: cable %s, mode=%s type=%s" %
+                  ("connected" if now_online else "disconnected",
+                   current_mode, usb_type()), flush=True)
+
+    try:
+        server.close()
+    except OSError:
+        pass
+    try:
+        os.unlink(SOCKET_PATH)
+    except OSError:
+        pass
+
+
+if __name__ == "__main__":
+    main()

@@ -22,7 +22,7 @@
 
 pkgname=marble-device-support
 pkgver=2026.12.15
-pkgrel=6
+pkgrel=7
 pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
@@ -34,6 +34,8 @@ makedepends=('gcc' 'pkgconf')
 depends+=('gstreamer' 'gst-plugins-base-libs')
 # usb-gadget starts umtprd for the FunctionFS MTP function.
 depends+=('umtp-responder')
+# USB mode selector daemons (marble-usbd, marble-usb-mode-notify).
+depends+=('python-dbus' 'python-gobject')
 backup=()
 options=('!strip')
 
@@ -63,6 +65,8 @@ package() {
     install -m 755 scripts/marble-current-user      "${pkgdir}/usr/libexec/marble-current-user"
     install -m 755 scripts/marble-rescue-login      "${pkgdir}/usr/libexec/marble-rescue-login"
     install -m 755 scripts/usb-gadget               "${pkgdir}/usr/libexec/usb-gadget"
+    install -m 755 scripts/marble-usbd              "${pkgdir}/usr/libexec/marble-usbd"
+    install -m 755 scripts/marble-usb-mode-notify   "${pkgdir}/usr/libexec/marble-usb-mode-notify"
     install -m 755 scripts/marble-wait-sensor-proxy "${pkgdir}/usr/libexec/marble-wait-sensor-proxy"
     install -m 755 scripts/marble-mic-route         "${pkgdir}/usr/libexec/marble-mic-route"
 
@@ -124,6 +128,8 @@ package() {
     # iio-sensor-proxy before starting it so Auto Rotate stays capable.
     install -Dm 644 systemd/user/plasma-kwin_wayland.service.d/10-marble-wait-sensor-proxy.conf \
         "${pkgdir}/usr/lib/systemd/user/plasma-kwin_wayland.service.d/10-marble-wait-sensor-proxy.conf"
+    install -Dm 644 systemd/user/marble-usb-mode-notify.service \
+        "${pkgdir}/usr/lib/systemd/user/marble-usb-mode-notify.service"
 
     # --- systemd units ------------------------------------------------------
     for u in systemd/*.service; do
@@ -150,7 +156,12 @@ package() {
     # 99-marble.preset, not 90-: presets are applied in lexical order and
     # Arch's 99-default.preset would otherwise override every "disable" below.
     install -d "${pkgdir}/usr/lib/systemd/system-preset"
+    install -d "${pkgdir}/usr/lib/systemd/user-preset"
+    cat > "${pkgdir}/usr/lib/systemd/user-preset/99-marble.preset" <<'EOF'
+enable marble-usb-mode-notify.service
+EOF
     cat > "${pkgdir}/usr/lib/systemd/system-preset/99-marble.preset" <<'EOF'
+enable marble-usbd.service
 enable marble-compositor-boost.service
 enable marble-mic-route.service
 enable marble-hardware-tuning.service

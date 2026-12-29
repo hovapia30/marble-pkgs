@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Marble USB mode selector notification (runs in the user session).
+
+Polls marble-usbd and shows a Plasma notification with action buttons.  Only
+one notification is kept; changing the mode replaces it with the remaining
+choices, like the postmarketOS / Nura USB Mode Selector.
+"""
+import json
+import os
+import socket
+import sys
+
+import dbus
+import dbus.mainloop.glib
+from gi.repository import GLib
+
+SOCKET_PATH = os.environ.get("MARBLE_USBD_SOCKET",
+                             "/run/marble/usb-mode.sock")
+APP_NAME = "USB Mode Selector"
+SUMMARY = "Режим USB"
+ICON = "drive-removable-media-usb"
+
+MODES = (
+    ("charging", "Зарядка"),
+    ("mtp", "MTP"),
+    ("net", "USB-модем"),
+    ("combo", "MTP+сеть"),
+)
+MODE_TEXT = {
+    "charging": "Только зарядка",
+    "mtp": "MTP (файлы)",
+    "net": "USB-модем (сеть)",
+    "combo": "MTP + USB-модем",
+}
+notify = None
+state = {
+    "notif_id": 0,
+    "wanted": False,
+    "last_key": None,
+    "online": None,
+    "mode": None,
+    "poll_failures": 0,
+}
+
+
+def query(command, timeout=2.0):
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        sock.connect(SOCKET_PATH)
+        sock.sendall((command + "\n").encode("utf-8"))
+        data = b""
+        while not data.endswith(b"\n") and len(data) < 65536:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            data += chunk
+        sock.close()
+        return json.loads(data.decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def close_notification():
+    if state["notif_id"] and notify is not None:
+        try:
+            notify.CloseNotification(dbus.UInt32(state["notif_id"]))
+        except dbus.DBusException:
+            pass
+    state["notif_id"] = 0
+    state["last_key"] = None
+
+
+def body_for(mode):
+    if mode == "charging":
+        return "Подключён только заряд. Выберите режим USB для передачи данных."
+    return "Текущий режим: %s. Нажмите, чтобы сменить режим." % MODE_TEXT.get(
+        mode, mode)
+
+
+def render(mode):
+    if notify is None or mode not in MODE_TEXT:
+        return False
+    actions = []
+    for key, label in MODES:
+        if key != mode:
+            actions.extend(["set:" + key, label])
+    hints = {
+        "urgency": dbus.Byte(1),
+        "suppress-sound": True,
+        "resident": True,
+    }
+    try:
+        nid = notify.Notify(
+            APP_NAME,
+            dbus.UInt32(state["notif_id"]),
+            ICON,
+            SUMMARY,
+            body_for(mode),
+            dbus.Array(actions, signature="s"),
+            dbus.Dictionary(hints, signature="sv"),
+            0,
+        )
+    except dbus.DBusException as exc:
+        print("marble-usb-mode-notify: Notify failed: %s" % exc,
+              file=sys.stderr, flush=True)
+        return False
+    state["notif_id"] = int(nid)
+    state["last_key"] = mode
+    print("marble-usb-mode-notify: notification id=%s mode=%s" %
+          (state["notif_id"], mode), flush=True)
+    return True
+
+
+def on_action(nid, action):
+    if int(nid) != state["notif_id"] or not str(action).startswith("set:"):
+        return
+    mode = str(action).split(":", 1)[1]
+    # marble-usbd may block while restarting the gadget service.
+    response = query("set " + mode, timeout=25.0)
+    if response and response.get("ok"):
+        state["mode"] = response.get("mode", mode)
+        state["last_key"] = None
+        if not render(state["mode"]):
+            pass
+    else:
+        # E.g. the cable was unplugged before the button was pressed.
+        state["last_key"] = None
+
+
+def on_closed(nid, _reason):
+    if int(nid) == state["notif_id"]:
+        state["notif_id"] = 0
+        state["wanted"] = False
+        state["last_key"] = None
+
+
+def poll():
+    global notify
+    if notify is None:
+        try:
+            bus = dbus.SessionBus()
+            obj = bus.get_object("org.freedesktop.Notifications",
+                                 "/org/freedesktop/Notifications")
+            notify = dbus.Interface(obj, "org.freedesktop.Notifications")
+            bus.add_signal_receiver(
+                on_action, signal_name="ActionInvoked",
+                dbus_interface="org.freedesktop.Notifications",
+                path="/org/freedesktop/Notifications")
+            bus.add_signal_receiver(
+                on_closed, signal_name="NotificationClosed",
+                dbus_interface="org.freedesktop.Notifications",
+                path="/org/freedesktop/Notifications")
+        except dbus.DBusException:
+            return True
+
+    status = query("status")
+    if status is None:
+        # A mode change briefly keeps marble-usbd busy; only give up after a
+        # few seconds, not on the first missed poll.
+        state["poll_failures"] += 1
+        if state["poll_failures"] >= 5:
+            state["wanted"] = False
+            state["online"] = None
+            state["mode"] = None
+            close_notification()
+        return True
+    state["poll_failures"] = 0
+
+    online = bool(status.get("online"))
+    mode = status.get("mode") if online else None
+
+    if online and state["online"] is not True:
+        state["wanted"] = True
+        state["last_key"] = None
+    if not online:
+        state["wanted"] = False
+        close_notification()
+
+    state["online"] = online
+    state["mode"] = mode
+
+    if online and state["wanted"]:
+        if state["notif_id"] == 0 or state["last_key"] != mode:
+            render(mode)
+    return True
+
+
+def main():
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    poll()
+    GLib.timeout_add(400, poll)
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()

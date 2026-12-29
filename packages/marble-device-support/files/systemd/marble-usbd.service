@@ -1,0 +1,13 @@
+[Unit]
+Description=Marble: USB mode manager (charging only by default)
+After=local-fs.target
+Before=marble-usb-console.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/marble-usbd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

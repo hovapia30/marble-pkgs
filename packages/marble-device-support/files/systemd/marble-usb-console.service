@@ -1,8 +1,8 @@
 # /usr/lib/systemd/system/marble-usb-console.service
 [Unit]
-Description=Marble: USB gadget (ACM console, network, MTP)
-# /dev/ttyGS0, usb0 and the MTP FunctionFS node appear only after configfs has bound a UDC.
-After=local-fs.target
+Description=Marble: USB gadget (mode controlled by marble-usbd)
+After=local-fs.target marble-usbd.service
+Wants=marble-usbd.service
 ConditionPathExists=/usr/libexec/usb-gadget
 
 [Service]

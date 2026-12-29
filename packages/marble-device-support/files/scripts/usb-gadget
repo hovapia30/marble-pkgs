@@ -3,14 +3,22 @@
 #
 # Installed as /usr/libexec/usb-gadget and run by marble-usb-console.service.
 #
-# Functions exposed together in one composite gadget:
+# The active USB mode is read from /run/marble/usb-mode (written by
+# marble-usbd and the USB mode selector notification):
+#   charging  no data functions (default until the user picks a mode)
+#   mtp       CDC-ACM rescue console + MTP (FunctionFS / umtprd)
+#   net       CDC-ACM rescue console + CDC-NCM/RNDIS network (usb0)
+#   combo     CDC-ACM rescue console + network + MTP
+#
+# The composite gadget exposes in total:
 #   * CDC-ACM rescue console (/dev/ttyGS0 on the phone, /dev/ttyACM* on the PC);
 #   * optional CDC-NCM or RNDIS network (usb0 on the phone) for USB tethering;
-#   * MTP responder through FunctionFS (/dev/ffs-mtp) when USB_GADGET_MTP=1.
+#   * MTP responder through FunctionFS (/dev/ffs-mtp).
 #
 # Tunables (optionally in /etc/marble/usb-gadget.conf):
 #   USB_GADGET_NAME, USB_GADGET_PRODUCT, USB_GADGET_UDC_TIMEOUT,
-#   USB_GADGET_NET=ncm|rndis|none, USB_GADGET_MTP=1|0.
+#   USB_GADGET_NET=ncm|rndis|none, USB_GADGET_MTP=1|0,
+#   USB_GADGET_MODE_FILE, USB_GADGET_DEFAULT_MODE=charging|combo.
 set -eu
 
 [ -r /etc/marble/usb-gadget.conf ] && . /etc/marble/usb-gadget.conf
@@ -21,6 +29,8 @@ CONFIGFS=${USB_GADGET_CONFIGFS:-/sys/kernel/config}
 TIMEOUT=${USB_GADGET_UDC_TIMEOUT:-90}
 NET=${USB_GADGET_NET:-ncm}
 MTP=${USB_GADGET_MTP:-1}
+MODE_FILE=${USB_GADGET_MODE_FILE:-/run/marble/usb-mode}
+MODE=${USB_GADGET_DEFAULT_MODE:-charging}
 UMTPRD=${UMTPRD:-/usr/bin/umtprd}
 UMTPRD_CONF=${UMTPRD_CONF:-/etc/umtprd/umtprd.conf}
 FFS_DIR=${USB_GADGET_FFS_DIR:-/dev/ffs-mtp}
@@ -54,12 +64,40 @@ cleanup() {
 	fi
 }
 
+if [ -r "$MODE_FILE" ]; then
+	MODE=$(cat "$MODE_FILE" 2>/dev/null || true)
+	[ -n "$MODE" ] || MODE=${USB_GADGET_DEFAULT_MODE:-charging}
+fi
+
+case "$MODE" in
+charging) WANT_NET=0; WANT_MTP=0 ;;
+mtp) WANT_NET=0; WANT_MTP=1 ;;
+net) WANT_NET=1; WANT_MTP=0 ;;
+combo) WANT_NET=1; WANT_MTP=1 ;;
+*)
+	log "unknown USB mode '$MODE'"
+	exit 1
+	;;
+esac
+[ "$MTP" = 1 ] || WANT_MTP=0
+[ "$NET" = none ] && WANT_NET=0
+
 if ! mountpoint -q "$CONFIGFS"; then
 	mkdir -p "$CONFIGFS"
 	if ! mount -t configfs none "$CONFIGFS"; then
 		log "configfs is not mountable at $CONFIGFS"
 		exit 1
 	fi
+fi
+
+if [ "$MODE" = charging ]; then
+	# Tear down any previous data gadget; charging does not need the UDC.
+	cleanup
+	trap cleanup EXIT
+	trap 'exit 0' INT TERM
+	log "mode charging (USB data functions disabled)"
+	sleep infinity
+	exit 0
 fi
 
 # The dwc3 UDC only appears once the glue and the eUSB2 repeater probed.
@@ -74,13 +112,19 @@ if [ -z "$UDC" ]; then
 	exit 1
 fi
 
-# Start from a clean gadget so a package upgrade or config change takes effect
+# Start from a clean gadget so a mode change or package upgrade takes effect
 # even if an older instance was already bound.
 cleanup
 trap cleanup EXIT
 trap 'exit 0' INT TERM
 
-log "creating gadget $NAME (UDC $UDC)"
+case "$MODE" in
+mtp) DESC="ACM serial + MTP" ;;
+net) DESC="ACM serial + network" ;;
+combo) DESC="ACM serial + network + MTP" ;;
+esac
+
+log "creating gadget $NAME in mode $MODE (UDC $UDC)"
 mkdir -p "$G"
 echo 0x1d6b > "$G/idVendor"	# Linux Foundation
 echo 0x0104 > "$G/idProduct"	# Multifunction Composite Gadget
@@ -94,36 +138,36 @@ echo "Xiaomi" > "$G/strings/0x409/manufacturer"
 echo "$PRODUCT" > "$G/strings/0x409/product"
 
 mkdir -p "$G/configs/c.1/strings/0x409"
-echo "ACM serial + network + MTP" > "$G/configs/c.1/strings/0x409/configuration"
+echo "$DESC" > "$G/configs/c.1/strings/0x409/configuration"
 echo 250 > "$G/configs/c.1/MaxPower"
 
 mkdir -p "$G/functions/acm.usb0"
 ln -s "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
 
-# u_ether gether_set_ifname() requires a %d pattern.
-case "$NET" in
-ncm)
-	mkdir -p "$G/functions/ncm.usb0"
-	echo usb%d > "$G/functions/ncm.usb0/ifname"
-	echo 02:6d:61:72:62:6c > "$G/functions/ncm.usb0/dev_addr"
-	echo 02:6d:61:72:62:6d > "$G/functions/ncm.usb0/host_addr"
-	ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0"
-	;;
-rndis)
-	mkdir -p "$G/functions/rndis.usb0"
-	echo usb%d > "$G/functions/rndis.usb0/ifname"
-	echo 02:6d:61:72:62:6c > "$G/functions/rndis.usb0/dev_addr"
-	ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
-	;;
-none)
-	;;
-*)
-	log "unknown USB_GADGET_NET=$NET"
-	exit 1
-	;;
-esac
+if [ "$WANT_NET" = 1 ]; then
+	# u_ether gether_set_ifname() requires a %d pattern.
+	case "$NET" in
+	ncm)
+		mkdir -p "$G/functions/ncm.usb0"
+		echo usb%d > "$G/functions/ncm.usb0/ifname"
+		echo 02:6d:61:72:62:6c > "$G/functions/ncm.usb0/dev_addr"
+		echo 02:6d:61:72:62:6d > "$G/functions/ncm.usb0/host_addr"
+		ln -s "$G/functions/ncm.usb0" "$G/configs/c.1/ncm.usb0"
+		;;
+	rndis)
+		mkdir -p "$G/functions/rndis.usb0"
+		echo usb%d > "$G/functions/rndis.usb0/ifname"
+		echo 02:6d:61:72:62:6c > "$G/functions/rndis.usb0/dev_addr"
+		ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
+		;;
+	*)
+		log "unknown USB_GADGET_NET=$NET"
+		exit 1
+		;;
+	esac
+fi
 
-if [ "$MTP" = 1 ]; then
+if [ "$WANT_MTP" = 1 ]; then
 	if [ ! -x "$UMTPRD" ]; then
 		log "MTP enabled but $UMTPRD is not executable"
 		exit 1
@@ -154,9 +198,9 @@ if [ "$MTP" = 1 ]; then
 fi
 
 echo "$UDC" > "$G/UDC"
-log "bound to $UDC"
+log "bound to $UDC (mode $MODE)"
 
-if [ "$MTP" = 1 ]; then
+if [ "$WANT_MTP" = 1 ]; then
 	# Stay in the foreground so systemd tracks the responder and stops it
 	# before the next start tears the gadget down.
 	wait "$umtprd_pid" || true

@@ -20,7 +20,7 @@
 
 pkgname=marble-config
 pkgver=2026.12.15
-pkgrel=4
+pkgrel=5
 pkgdesc="Host-specific /etc policy for Xiaomi Marble: SDDM, NetworkManager, journald, logind, MAC"
 arch=('any')
 url="https://github.com/hovapia30/marble-pkgs"
