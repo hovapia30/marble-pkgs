@@ -5,6 +5,5 @@
 # NOTE: 79- must run before 80-iio-sensor-proxy.rules (its empty check and
 # SYSTEMD_WANTS live there).
 SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel"
-# Proximity is still marked experimental upstream and is not needed for the
-# display; uncomment to let iio-sensor-proxy claim it as well.
-#SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-proximity"
+# Proximity is used by marble-proximity-call to blank the screen during calls.
+SUBSYSTEM=="misc", KERNEL=="fastrpc-sdsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-proximity"

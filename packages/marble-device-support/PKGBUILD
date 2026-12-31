@@ -9,7 +9,7 @@
 # (marble-device-support) plus the files that until now existed only on the
 # installed system:
 #   udev/73-marble-feedbackd.rules     (FEEDBACKD_TYPE=vibra)
-#   udev/79-marble-ssc-accel.rules     (ssc-accel opt-in for iio-sensor-proxy)
+#   udev/79-marble-ssc-accel.rules     (ssc-accel/ssc-proximity opt-in for iio-sensor-proxy)
 #   (the MAC fallback rule moved into marble-firstboot: one source of truth)
 #   systemd/marble-input-latency.service
 #   scripts/marble-input-latency
@@ -22,13 +22,13 @@
 
 pkgname=marble-device-support
 pkgver=2026.12.15
-pkgrel=7
+pkgrel=8
 pkgdesc="Userspace hardware support for Xiaomi Marble (SM7475): udev, systemd, UCM, tuning helpers"
 arch=('aarch64')
 url="https://github.com/hovapia30/marble-pkgs"
 license=('MIT')
-depends=('systemd' 'alsa-ucm-conf' 'wireplumber' 'ocean-sound-theme' 'sound-theme-freedesktop')
-makedepends=('gcc' 'pkgconf')
+depends=('systemd' 'alsa-ucm-conf' 'wireplumber' 'ocean-sound-theme' 'sound-theme-freedesktop' 'wayland')
+makedepends=('gcc' 'pkgconf' 'wayland' 'plasma-wayland-protocols')
 # marble-camera links GStreamer; it is built but stays disabled until the
 # camera work is resumed.
 depends+=('gstreamer' 'gst-plugins-base-libs')
@@ -46,7 +46,7 @@ sha256sums=()
 
 build() {
     cd "${startdir}/files"
-    make marble-touchboost marble-camera
+    make marble-touchboost marble-camera marble-dpms
 }
 
 package() {
@@ -54,8 +54,8 @@ package() {
     install -d "${pkgdir}"/usr/{libexec,lib,share,bin}
 
     # --- helpers and daemons ------------------------------------------------
-    install -m 755 marble-touchboost marble-camera "${pkgdir}/usr/libexec/"
-    for s in marble-helper marble-input-latency; do
+    install -m 755 marble-touchboost marble-camera marble-dpms "${pkgdir}/usr/libexec/"
+    for s in marble-helper marble-input-latency marble-proximity-call; do
         install -m 755 "scripts/$s" "${pkgdir}/usr/libexec/$s"
     done
     install -m 755 scripts/marble-hardware-tuning.sh "${pkgdir}/usr/libexec/"
@@ -130,6 +130,8 @@ package() {
         "${pkgdir}/usr/lib/systemd/user/plasma-kwin_wayland.service.d/10-marble-wait-sensor-proxy.conf"
     install -Dm 644 systemd/user/marble-usb-mode-notify.service \
         "${pkgdir}/usr/lib/systemd/user/marble-usb-mode-notify.service"
+    install -Dm 644 systemd/user/marble-proximity-call.service \
+        "${pkgdir}/usr/lib/systemd/user/marble-proximity-call.service"
 
     # --- systemd units ------------------------------------------------------
     for u in systemd/*.service; do
@@ -159,6 +161,7 @@ package() {
     install -d "${pkgdir}/usr/lib/systemd/user-preset"
     cat > "${pkgdir}/usr/lib/systemd/user-preset/99-marble.preset" <<'EOF'
 enable marble-usb-mode-notify.service
+enable marble-proximity-call.service
 EOF
     cat > "${pkgdir}/usr/lib/systemd/system-preset/99-marble.preset" <<'EOF'
 enable marble-usbd.service

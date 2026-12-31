@@ -15,8 +15,10 @@ MINK_CFLAGS = $(shell $(PKG_CONFIG) --cflags minkadaptor)
 MINK_LIBS = $(shell $(PKG_CONFIG) --libs minkadaptor)
 FPC_SRC = fingerprint/fpcmar-sensor.c fingerprint/marble_touch.c fingerprint/marble_firmware.c
 IMS_PACKAGES = qmi-glib qrtr-glib gio-2.0 glib-2.0
+WAYLAND_SCANNER ?= wayland-scanner
+DPMS_XML ?= /usr/share/plasma-wayland-protocols/dpms.xml
 
-BIN = marble-touchboost marble-camera
+BIN = marble-touchboost marble-camera marble-dpms
 ifeq ($(WITH_IMS),1)
 BIN += marble-imsctl
 endif
@@ -53,8 +55,19 @@ marble-imsctl: src/marble-imsctl.c
 	$(CC) $(CPPFLAGS) -DQMI_DISABLE_DEPRECATED $(CFLAGS) $$($(PKG_CONFIG) --cflags $(IMS_PACKAGES)) \
 		$(LDFLAGS) -o $@ $< $$($(PKG_CONFIG) --libs $(IMS_PACKAGES))
 
+wayland-dpms-client-protocol.h: $(DPMS_XML)
+	$(WAYLAND_SCANNER) client-header $< $@
+
+wayland-dpms-protocol.c: $(DPMS_XML)
+	$(WAYLAND_SCANNER) private-code $< $@
+
+marble-dpms: src/marble-dpms.c wayland-dpms-client-protocol.h wayland-dpms-protocol.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -I. $(LDFLAGS) -o $@ \
+		src/marble-dpms.c wayland-dpms-protocol.c $$($(PKG_CONFIG) --cflags --libs wayland-client)
+
 clean:
-	rm -f marble-touchboost marble-imsctl marble-camera marble-fpc-sensor
+	rm -f marble-touchboost marble-imsctl marble-camera marble-fpc-sensor \
+		marble-dpms wayland-dpms-protocol.c wayland-dpms-client-protocol.h
 
 install: all
 	# Binary and helper scripts

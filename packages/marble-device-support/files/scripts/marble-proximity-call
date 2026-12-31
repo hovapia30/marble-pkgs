@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""
+marble-proximity-call: blank the screen when the proximity sensor is covered
+during an active voice call (and restore it when uncovered / call ends).
+
+Proximity: net.hadess.SensorProxy (system bus), TCS3701 via SSC/libssc.
+Calls:     ModemManager1 Modem.Voice.Calls (system bus, polled every 0.5 s).
+Screen:    marble-dpms on|off (KWin org_kde_kwin_dpms_manager Wayland protocol).
+"""
+
+import os
+import signal
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib, GLibUnix
+
+SENSOR_SERVICE = "net.hadess.SensorProxy"
+SENSOR_PATH = "/net/hadess/SensorProxy"
+SENSOR_IFACE = "net.hadess.SensorProxy"
+
+MM_SERVICE = "org.freedesktop.ModemManager1"
+MM_MODEM_PATH = "/org/freedesktop/ModemManager1/Modem/0"
+MM_VOICE_IFACE = "org.freedesktop.ModemManager1.Modem.Voice"
+MM_CALL_IFACE = "org.freedesktop.ModemManager1.Call"
+
+DPMS_CMD = os.environ.get("MARBLE_DPMS_CMD", "/usr/libexec/marble-dpms")
+FORCE_CALL = "--force-call" in sys.argv[1:]
+
+# MMCallState: 0 unknown, 1 dialing, 2 ringing-out, 3 ringing-in,
+# 4 active, 5 held, 6 waiting, 7 terminated
+ACTIVE_CALL_STATES = {1, 2, 3, 4, 5, 6}
+
+
+def log(msg):
+    print(f"marble-proximity-call: {msg}", flush=True)
+
+
+class ProximityCallDaemon:
+    def __init__(self):
+        self.system = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        self.near = False
+        self.call_active = False
+        self.screen_off = False
+
+        self.sensor_sub = None
+        self.sensor_owner_sub = self.system.signal_subscribe(
+            "org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+            "/org/freedesktop/DBus", SENSOR_SERVICE,
+            Gio.DBusSignalFlags.NONE, self.on_sensor_owner_changed)
+
+        self.setup_sensor()
+
+    # ---------- D-Bus helpers ----------
+    def get_prop(self, service, path, iface, prop):
+        try:
+            reply = self.system.call_sync(
+                service, path, "org.freedesktop.DBus.Properties", "Get",
+                GLib.Variant("(ss)", (iface, prop)), None,
+                Gio.DBusCallFlags.NONE, 3000, None)
+            return reply.get_child_value(0).get_variant().unpack()
+        except GLib.Error:
+            return None
+
+    # ---------- proximity ----------
+    def setup_sensor(self):
+        if self.sensor_sub is not None:
+            self.system.signal_unsubscribe(self.sensor_sub)
+            self.sensor_sub = None
+
+        try:
+            self.system.call_sync(
+                SENSOR_SERVICE, SENSOR_PATH, SENSOR_IFACE, "ClaimProximity",
+                None, None, Gio.DBusCallFlags.NONE, 3000, None)
+        except GLib.Error as e:
+            log(f"ClaimProximity failed: {e.message}")
+
+        near = self.get_prop(SENSOR_SERVICE, SENSOR_PATH, SENSOR_IFACE, "ProximityNear")
+        self.set_near(bool(near) if near is not None else False)
+
+        self.sensor_sub = self.system.signal_subscribe(
+            SENSOR_SERVICE, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+            SENSOR_PATH, None, Gio.DBusSignalFlags.NONE, self.on_sensor_props)
+
+    def on_sensor_owner_changed(self, conn, sender, path, iface, signal_name, params):
+        name, old, new = params.unpack()
+        if name != SENSOR_SERVICE:
+            return
+        if new:
+            log("SensorProxy appeared, claiming proximity")
+            GLib.idle_add(self.setup_sensor)
+        else:
+            log("SensorProxy disappeared")
+            if self.sensor_sub is not None:
+                self.system.signal_unsubscribe(self.sensor_sub)
+                self.sensor_sub = None
+            self.set_near(False)
+
+    def on_sensor_props(self, conn, sender, path, iface, signal_name, params):
+        iface_name, changed, _invalidated = params.unpack()
+        if iface_name != SENSOR_IFACE:
+            return
+        if "ProximityNear" in changed:
+            self.set_near(bool(changed["ProximityNear"]))
+
+    def set_near(self, near):
+        if near != self.near:
+            log(f"proximity near={near}")
+        self.near = near
+        self.update_screen()
+
+    # ---------- calls ----------
+    def poll_calls(self):
+        active = False
+        if FORCE_CALL:
+            active = True
+        else:
+            calls = self.get_prop(MM_SERVICE, MM_MODEM_PATH, MM_VOICE_IFACE, "Calls")
+            if calls:
+                for call_path in calls:
+                    state = self.get_prop(MM_SERVICE, call_path, MM_CALL_IFACE, "State")
+                    if state in ACTIVE_CALL_STATES:
+                        active = True
+                        break
+        if active != self.call_active:
+            log(f"call_active={active}")
+            self.call_active = active
+            self.update_screen()
+        return True
+
+    # ---------- screen ----------
+    def run_dpms(self, mode):
+        try:
+            subprocess.run([DPMS_CMD, mode], check=False, timeout=5)
+        except Exception as e:
+            log(f"dpms {mode} failed: {e}")
+
+    def update_screen(self):
+        want_off = self.near and self.call_active
+        if want_off == self.screen_off:
+            return
+        self.screen_off = want_off
+        mode = "off" if want_off else "on"
+        log(f"screen {mode}")
+        self.run_dpms(mode)
+
+    def run(self):
+        loop = GLib.MainLoop()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, sig, self.on_signal, loop)
+        self.poll_calls()
+        GLib.timeout_add(500, self.poll_calls)
+        log("started")
+        try:
+            loop.run()
+        finally:
+            if self.screen_off:
+                log("restoring screen on exit")
+                self.run_dpms("on")
+
+    def on_signal(self, loop):
+        loop.quit()
+        return GLib.SOURCE_REMOVE
+
+
+if __name__ == "__main__":
+    ProximityCallDaemon().run()

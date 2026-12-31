@@ -1,0 +1,14 @@
+[Unit]
+Description=Marble: blank screen when proximity sensor is covered during a voice call
+PartOf=graphical-session.target
+After=plasma-kwin_wayland.service
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/libexec/marble-proximity-call
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
